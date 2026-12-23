@@ -40,9 +40,7 @@ export const LiveAnalytics: React.FC<LiveAnalyticsProps> = ({
         <span className="ix-mono-pill">{total} total</span>
       </div>
 
-      {total === 0 ? (
-        <p className="ix-muted-empty">{emptyText}</p>
-      ) : (
+      {total === 0 && <p className="ix-muted-empty">{emptyText}</p>}
         <div className="ix-analytics-grid">
           <div className="ix-chart-box" aria-label={title}>
             <ResponsiveContainer width="100%" height={180}>
@@ -101,7 +99,6 @@ export const LiveAnalytics: React.FC<LiveAnalyticsProps> = ({
             })}
           </ul>
         </div>
-      )}
     </section>
   );
 };

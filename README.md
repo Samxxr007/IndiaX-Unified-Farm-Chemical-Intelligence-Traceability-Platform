@@ -22,7 +22,7 @@ IndiaX records crop applications, livestock treatments and harvests in PostgreSQ
 
 ### Live analytics and traceability
 
-The shared workspace offers separate pages for holdings, parcels, crop cycles, applications, herds, withdrawal intervals, traceability, reporting and role-scoped evidence. Parcel locations use recorded coordinates (not invented boundaries). CSV exports reflect visible records. The dashboard displays charts and a timeline derived from recorded activity. The branded intro is skippable. Demo accounts continue to use temporary sample data.
+The shared workspace offers separate pages for holdings, parcels, crop cycles, applications, herds, withdrawal intervals, traceability, reporting and role-scoped evidence. Parcel locations use recorded coordinates (not invented boundaries). CSV exports reflect visible records. The dashboard displays real record metrics, 7/30/90-day activity, a progressive setup checklist, parcel coverage and maps, recorded withdrawal intervals, batch evidence pipeline, unread notifications and recent operations. Empty accounts retain guided setup and honest zero/unknown states; a richer fictional portfolio is isolated to the browser demo. The branded intro is skippable. Demo accounts continue to use temporary sample data.
 
 ### Evidence and limits
 

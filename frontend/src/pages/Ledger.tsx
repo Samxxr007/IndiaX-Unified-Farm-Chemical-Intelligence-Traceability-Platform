@@ -1,4 +1,5 @@
 import { Estimate } from './Workspace';
+import { OperationsDashboard } from '../components/workspace/OperationsDashboard';
 import { lazy, Suspense, useEffect, useState } from 'react';
 const ParcelMap = lazy(()=>import('../components/workspace/ParcelMap'));
 import { QRCodeSVG } from 'qrcode.react';
@@ -6,7 +7,6 @@ import { RefreshCw, Sprout, ShieldCheck } from 'lucide-react';
 import { usePortalApi } from '../api/portal';
 import { useApp } from '../context/AppContext';
 import { Button } from '../components/ui/Button';
-import { LiveAnalytics, ChartDatum } from '../components/workspace/LiveAnalytics';
 import { TraceabilityTimeline } from '../components/workspace/TraceabilityTimeline';
 
 type Product = {
@@ -21,7 +21,7 @@ type Batch = {
   status: string;
   cropCycle?: { crop: { name: string } };
 };
-type Farm = {
+export type Farm = {
   id: string;
   name: string;
   district: string;
@@ -65,7 +65,7 @@ const actions = {
   treatment: 'Log treatment',
   batch: 'Record harvest',
 };
-type Kind = keyof typeof actions;
+export type Kind = keyof typeof actions;
 
 function input(name: string, label: string, type = 'text') {
   return (
@@ -277,6 +277,8 @@ function events(f: Farm) {
   ].sort((a, b) => b.date.localeCompare(a.date));
 }
 
+export type RecordRow = ReturnType<typeof events>[number];
+
 export function Ledger({ page = 'dashboard',selectedFarmId='',onFarmChange }: { page?: string;selectedFarmId?:string;onFarmChange?:(id:string)=>void }) {
   const { user, isDemo, setCurrentRoute } = useApp();
   const apiClient = usePortalApi();
@@ -293,6 +295,7 @@ export function Ledger({ page = 'dashboard',selectedFarmId='',onFarmChange }: { 
   const [error, setError] = useState('');
   const [query, setQuery] = useState('');
   const [saved, setSaved] = useState(false);
+  const [alerts,setAlerts]=useState<{id:string;title:string;message:string}[]|null>(null);
   const farm = farms.find((f) => f.id === id) ?? farms[0];
 
   async function refresh() {
@@ -300,6 +303,7 @@ export function Ledger({ page = 'dashboard',selectedFarmId='',onFarmChange }: { 
     setError('');
     try {
       setFarms(await apiClient.get<Farm[]>('/ledger'));
+      if(overview) apiClient.get<{alerts:{id:string;title:string;message:string}[]}>('/workspace').then(r=>setAlerts(r.alerts)).catch(()=>setAlerts(null));
     } catch (e: any) {
       setError('Could not refresh records. ' + e.message);
     } finally {
@@ -354,12 +358,6 @@ export function Ledger({ page = 'dashboard',selectedFarmId='',onFarmChange }: { 
   const totalBatches = farm
     ? farm.fields.reduce((n, f) => n + f.harvestBatches.length, 0)
     : 0;
-
-  const activityChartData: ChartDatum[] = [
-    { name: 'Applications', value: totalApplications, color: '#1b4d3e' },
-    { name: 'Treatments', value: totalTreatments, color: '#1d70b8' },
-    { name: 'Harvests', value: totalBatches, color: '#2b9348' },
-  ];
 
   const applications = farm
     ? farm.fields.flatMap((f) =>
@@ -447,7 +445,11 @@ export function Ledger({ page = 'dashboard',selectedFarmId='',onFarmChange }: { 
           <strong style={{ color: '#8f1c14' }}>{error}</strong>
         </div>
       )}
-      {!farm && !busy && !error && (
+      {!overview && !busy && <div className="ix-page-summary">
+        <div><span>{page==='fields'?'FIELD MANAGEMENT':page==='applications'?'CHEMICAL LEDGER':page==='livestock'?'ANIMAL STEWARDSHIP':page==='traceability'?'HARVEST EVIDENCE':page==='risk'?'EXPLORATORY ADVISORY':'FARM OPERATIONS'}</span><h2>{({farms:'Manage your agricultural holdings',fields:'Map and record your crop parcels',crops:'Track planting and harvest plans',applications:'Log inputs and monitor application history',livestock:'Manage herds and treatment records',calendar:'Track entered withdrawal intervals',traceability:'Follow every recorded harvest batch',risk:'Run record-based advisory checks',reports:'Inspect and export your farm records'} as Record<string,string>)[page]}</h2><p>{farm?farm.name+' · '+farm.district:'Register or gain access to a farm to begin.'}</p></div>
+        <div className="ix-page-summary-metrics">{(page==='farms'?[['Holdings',farms.length],['Total area',farms.reduce((n,f)=>n+f.totalAreaHectares,0)+' ha']]:page==='fields'||page==='crops'?[['Parcels',farm?.fields.length||0],['Mapped coordinates',farm?.fields.filter(f=>f.latitude!=null&&f.longitude!=null).length||0]]:page==='applications'?[['Applications',totalApplications],['Crop parcels',farm?.fields.length||0]]:page==='livestock'||page==='calendar'?[['Herds',farm?.livestockUnits.length||0],['Treatments',totalTreatments]]:page==='traceability'?[['Batches',totalBatches],['Verified',farm?.fields.flatMap(f=>f.harvestBatches).filter(b=>b.status==='VERIFIED').length||0]]:[['Crop entries',totalApplications],['Treatment entries',totalTreatments]]).map(([label,value])=><div key={label}><b>{value}</b><small>{label}</small></div>)}</div>
+      </div>}
+      {!overview && !farm && !busy && !error && (
         <section className="ix-card">
           <p>
             {vet
@@ -458,32 +460,7 @@ export function Ledger({ page = 'dashboard',selectedFarmId='',onFarmChange }: { 
         </section>
       )}
 
-      {farm && overview && (
-        <section className="ix-stats">
-          <div>
-            <b>
-              {vet
-                ? farm.livestockUnits.reduce((n, u) => n + u.headcount, 0)
-                : farm.fields.length}
-            </b>
-            {vet ? 'Animals' : 'Fields'}
-          </div>
-          <div>
-            <b>{farm.livestockUnits.length}</b>
-            Herds &amp; flocks
-          </div>
-          <div>
-            <b>{totalBatches}</b>
-            Harvest batches
-          </div>
-          <div>
-            <b>{rows.length}</b>
-            Total records
-          </div>
-        </section>
-      )}
-
-      <div className="flex gap-2 flex-wrap" style={{ marginBlock: '0.85rem' }}>
+      <div className="flex gap-2 flex-wrap" style={{ marginBlock: '0.85rem',display:overview?'none':undefined }}>
         {(pageActions[page] || []).map((k) => {
           if (
             (vet && k !== 'treatment') ||
@@ -510,7 +487,7 @@ export function Ledger({ page = 'dashboard',selectedFarmId='',onFarmChange }: { 
       </div>
 
       {kind && (
-        <section className="ix-card">
+        <section id="ix-entry-form" className="ix-card">
           <h2 style={{ marginBottom: '0.35rem' }}>{actions[kind]}</h2>
           <form key={kind} onSubmit={submit}>
             {fields(kind, farm)}
@@ -534,15 +511,10 @@ export function Ledger({ page = 'dashboard',selectedFarmId='',onFarmChange }: { 
         </section>
       )}
 
-      {farm && (
-        <>
-          {overview && <LiveAnalytics
-            title="Operational record mix"
-            subtitle={`${farm.name} · ${farm.district}, ${farm.state} · ${farm.totalAreaHectares} ha`}
-            data={activityChartData}
-            emptyText="Log your first application, treatment, or harvest batch to see activity breakdown."
-          />}
+      {overview && <OperationsDashboard farm={farm} farms={farms} rows={rows} vet={vet} onNavigate={setCurrentRoute} onCreate={k=>{setKind(k);setError('');setSaved(false);setTimeout(()=>document.getElementById('ix-entry-form')?.scrollIntoView({behavior:'smooth',block:'center'}),50);}} alerts={alerts} loaded={!busy&&!error||farms.length>0} userName={user?.fullName||''} isDemo={isDemo}/>}
 
+      {farm && !overview && (
+        <>
           {showEstimate && <Estimate
             expanded
             key={farm.id}
@@ -551,7 +523,7 @@ export function Ledger({ page = 'dashboard',selectedFarmId='',onFarmChange }: { 
             farmFields={farmFields}
             isVet={vet}
           />}
-          {showEstimate && !applications.length && !treatments.length && <section className="ix-card">Add an application or treatment to unlock advisory tools.</section>}
+          {showEstimate && !applications.length && !treatments.length && <section className="ix-card"><h2>Advisory tools</h2><div className="ix-dash-tool-grid">{(!vet?[['Crop-model estimate','Explore a saved application with a synthetic-trained model.','applications'],['Harvest interval','Compare entered label interval with the application date.','applications'],['One Health scenario','Explore a hypothetical manure-to-parcel transfer.','livestock']]:[]).concat([['Antimicrobial usage','Compare a recorded treatment with a reference duration.','livestock']]).map(([title,description,route])=><article key={title} className="ix-dash-tool"><h3>{title}</h3><p>{description}</p><Button variant="outline" onClick={()=>setCurrentRoute(route)}>Open records</Button></article>)}</div></section>}
 
           <div
             className={overview ? "grid md:grid-cols-[1fr_2fr] gap-4 items-start" : "grid gap-4 items-start"}
@@ -603,7 +575,7 @@ export function Ledger({ page = 'dashboard',selectedFarmId='',onFarmChange }: { 
                 onChange={(e) => setQuery(e.target.value)}
                 style={{ marginBottom: '0.75rem' }}
               />
-              {!rows.length && <p>No records yet.</p>}
+              {!rows.length && <div className="ix-dash-empty"><Sprout size={28}/><b>No records yet</b><small>{page==='applications'?'Add a parcel, then log its crop protection or other chemical inputs.':page==='traceability'?'Record a harvest from a registered parcel to generate a QR passport.':page==='livestock'||page==='calendar'?'Create a herd or gain access, then record a treatment.':'Records appear here as they are saved.'}</small>{page==='applications'&&!farm?.fields.length&&<Button variant="outline" onClick={()=>setCurrentRoute('fields')}>Add a parcel</Button>}{page==='traceability'&&!farm?.fields.length&&<Button variant="outline" onClick={()=>setCurrentRoute('fields')}>Add a parcel</Button>}</div>}
               {page==='calendar' && farm.livestockUnits.flatMap(u=>u.treatments.map(t=><div className="ix-result" key={t.id}><b>{u.name} · {t.chemical.tradeName}</b><p>Recorded administration {t.startDate.slice(0,10)} · Entered interval ends {new Date(new Date(t.startDate).getTime()+t.withdrawalPeriodDays*86400000).toISOString().slice(0,10)}. Confirm with veterinarian.</p></div>))}
               {rows
                 .filter((row) =>

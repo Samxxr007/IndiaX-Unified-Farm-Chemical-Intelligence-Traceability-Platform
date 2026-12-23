@@ -10,9 +10,23 @@ const sampleBatch = {id:newId(),batchCode:'DEMO-'+newId(),harvestDate:date(2),qu
 let farms: any[] = [{id:newId(),name:'Sahyadri Agro Estate',district:'Nashik',state:'Maharashtra',totalAreaHectares:12,memberIds:users.slice(1,4).map(u=>u.id),
  fields:[{id:newId(),name:'North parcel',areaHectares:4,latitude:19.9975,longitude:73.7898,cropCycles:[{crop:{name:'Tomato'},plantingDate:date(90),expectedHarvestDate:date(2)}],applications:[{id:newId(),chemical:{tradeName:'Coragen 18.5 SC',activeIngredient:'Chlorantraniliprole'},applicationDate:date(21),quantity:100,quantityUnit:'ml',applicationMethod:'SPRAY'}],harvestBatches:[sampleBatch]}],
  livestockUnits:[{id:newId(),name:'Dairy Herd Alpha',species:'CATTLE',headcount:24,treatments:[{id:newId(),chemical:{tradeName:'Example veterinary product',activeIngredient:'Example substance'},startDate:date(5),dose:10,doseUnit:'ml',diagnosis:'Sample case',withdrawalPeriodDays:7,route:'ORAL'}]}]}];
+// The demonstration is deliberately populated with fictional crop and livestock records.
+const demoFarm=farms[0];
+const extraField=(name:string,crop:string,area:number,lat:number,lon:number,plant:number,harvest:number)=>({id:newId(),name,areaHectares:area,latitude:lat,longitude:lon,cropCycles:[{crop:{name:crop},plantingDate:date(plant),expectedHarvestDate:date(harvest)}],applications:[],harvestBatches:[]});
+const east=extraField('East parcel','Rice',3,19.9991,73.7922,75,-12);
+const south=extraField('South parcel','Wheat',2.5,19.9945,73.7901,55,-28);
+demoFarm.fields.push(east,south);
+const addSampleApplication=(field:any,name:string,activeIngredient:string,days:number,quantity:number)=>field.applications.push({id:newId(),chemical:{tradeName:name,activeIngredient},applicationDate:date(days),quantity,quantityUnit:'ml',applicationMethod:'SPRAY'});
+addSampleApplication(demoFarm.fields[0],'Coragen 18.5 SC','Chlorantraniliprole',5,80);
+addSampleApplication(east,'Neem Baan 10000 PPM','Azadirachtin',12,200);
+addSampleApplication(south,'Tilt 25 EC','Propiconazole',18,75);
+const addSampleBatch=(field:any,status:string,days:number,quantity:number)=>field.harvestBatches.push({id:newId(),batchCode:'DEMO-'+newId(),harvestDate:date(days),quantity,quantityUnit:'kg',status,updatedAt:date(),cropCycle:field.cropCycles[0],labResults:status==='VERIFIED'?[{chemical:'Example analyte',sampleCode:'SAMPLE-002',testDate:date(days-1),testMethod:'Example assay',measuredValue:0.08,laboratory:'Sample laboratory'}]:[]});
+addSampleBatch(demoFarm.fields[0],'VERIFIED',10,380);
+addSampleBatch(east,'PENDING',4,650);
+demoFarm.livestockUnits.push({id:newId(),name:'Goat Unit Beta',species:'GOAT',headcount:16,treatments:[{id:newId(),chemical:{tradeName:'Example veterinary product B',activeIngredient:'Example substance B'},startDate:date(12),dose:5,doseUnit:'ml',diagnosis:'Fictional case',withdrawalPeriodDays:5,route:'ORAL'}]});
 let rules: any[] = [{id:newId(),commodity:'Tomato',chemical:{activeIngredient:'Example analyte'},value:0.2,sourceReference:'Fictional sample limit — demonstration only'}];
 let audit: any[] = [];
-let alerts: any[] = [];
+let alerts: any[] = [{id:newId(),role:"FARMER",title:"Sample laboratory report",message:"One fictional harvest batch is awaiting regulatory review."},{id:newId(),role:"LABORATORY",title:"Sample harvest queue",message:"A fictional batch is awaiting a measurement."},{id:newId(),role:"REGULATOR",title:"Sample evidence review",message:"One fictional batch has reported measurements."}];
 const clone = <T,>(value:T):T => structuredClone(value);
 const norm = (v:string) => v.trim().toLowerCase();
 const need = (v:any, msg='Record not found') => {if(!v) throw new Error(msg); return v;};

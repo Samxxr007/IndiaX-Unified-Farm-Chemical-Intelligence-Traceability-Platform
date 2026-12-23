@@ -1,6 +1,7 @@
 import { useEffect, useState, FormEvent, useRef } from 'react';
 import {
   Bell,
+  ArrowUpRight, MapPin, QrCode, ClipboardList, Database, ChevronRight,
   Clock,
   FlaskConical,
   LogOut,
@@ -16,6 +17,7 @@ import { usePortalApi } from '../api/portal';
 import { useApp } from '../context/AppContext';
 import { Button } from '../components/ui/Button';
 import { LiveAnalytics, ChartDatum } from '../components/workspace/LiveAnalytics';
+import { MetricDeck } from '../components/workspace/OperationsDashboard';
 import { TraceabilityTimeline } from '../components/workspace/TraceabilityTimeline';
 import './workspace.css';
 
@@ -460,7 +462,7 @@ function Administration({ data, send, page }: { data: Data; send: Submit; page: 
 }
 
 export function Workspace({ page = 'dashboard',selectedFarmId='',onFarmChange }: { page?: string;selectedFarmId?:string;onFarmChange?:(id:string)=>void }) {
-  const { user, isDemo } = useApp();
+  const { user, isDemo, setCurrentRoute } = useApp();
   const apiClient = usePortalApi();
 
   const role = user?.role || 'FARMER';
@@ -535,20 +537,6 @@ export function Workspace({ page = 'dashboard',selectedFarmId='',onFarmChange }:
     { name: 'Rejected', value: batches.filter((b) => b.status === 'REJECTED').length, color: '#b42318' },
   ];
 
-  const stats: [string, number | undefined][] =
-    role === 'ADMIN'
-      ? [
-          ['Accounts', data?.users?.length ?? 0],
-          ['Active rules', data?.rules?.length ?? 0],
-          ['Recent events', data?.audit?.length ?? 0],
-        ]
-      : [
-          ['Assigned farms', data?.farms.length ?? 0],
-          ['Awaiting results', batches.filter((b) => b.status === 'PENDING').length],
-          ['In review', batches.filter((b) => b.status === 'UNDER_REVIEW').length],
-          ['Verified', batches.filter((b) => b.status === 'VERIFIED').length],
-        ];
-
   return (
     <div>
       {error && (
@@ -612,14 +600,12 @@ export function Workspace({ page = 'dashboard',selectedFarmId='',onFarmChange }:
                 </>
               ) : (
                 <>
-                  {page === "dashboard" && <section className="ix-stats">
-                    {stats.map(([l, v]) => (
-                      <div key={l}>
-                        <b>{v}</b>
-                        {l}
-                      </div>
-                    ))}
-                  </section>}
+                  {page === "dashboard" && <div className="ix-dashboard" style={{marginBottom:16}}>
+                    <section className="ix-dash-welcome"><div><span className="ix-dash-eyebrow">{isDemo?'Sample workspace':'Authenticated workspace'}</span><h2>Welcome, {user?.fullName?.split(' ')[0]||'there'}.</h2><p>{role==='ADMIN'?'Manage accounts, sourced regulatory rules and audit records.':role==='LABORATORY'?'Report measurements against assigned harvest batches.':'Review reported evidence and manage harvest decisions.'}</p></div><div className="ix-dash-welcome-right"><button type="button" className="ix-dash-primary" onClick={()=>setCurrentRoute(role==='ADMIN'?'accounts':role==='LABORATORY'?'lab':'reviews')}>Open {role==='ADMIN'?'accounts':'work queue'} <ArrowUpRight size={15}/></button></div></section>
+                    <MetricDeck metrics={(role==='ADMIN'?[['Accounts',data.users?.length||0,'Registered users',Users,'#316f52'],['Active rules',data.rules?.length||0,'Sourced published limits',Database,'#447b91'],['Recent audit events',data.audit?.length||0,'Latest returned events',ClipboardList,'#a57a35'],['Unread notifications',data.alerts.length,'Account notifications',Bell,'#528054']]:[['Assigned farms',data.farms.length,'Shared by authorized farm owners',MapPin,'#316f52'],['Awaiting results',batches.filter(b=>b.status==='PENDING').length,'Pending lab evidence',FlaskConical,'#a57a35'],['In review',batches.filter(b=>b.status==='UNDER_REVIEW').length,'Reported evidence',ClipboardList,'#447b91'],['Verified',batches.filter(b=>b.status==='VERIFIED').length,'Closed recorded reviews',ShieldCheck,'#528054']]).map(([label,value,detail,icon,color])=>({label:String(label),value:Number(value),detail:String(detail),icon:icon as typeof Users,route:'dashboard',color:String(color)}))}/>
+                    <div className="ix-dash-quick">{(role==='ADMIN'?[['Account roles','Manage role assignment','accounts',Users],['Residue limits','Publish sourced rules','rules',Database],['Audit ledger','Inspect recent events','audit',ClipboardList]]:role==='LABORATORY'?[['Report measurements','Record lab evidence','lab',FlaskConical],['Harvest queue','Find assigned batches','traceability',QrCode],['Residue limits','Inspect published limits','rules',Database]]:[['Review evidence','Make batch decisions','reviews',ShieldCheck],['Assigned farms','View monitored holdings','farms',MapPin],['Residue limits','Inspect published limits','rules',Database]]).map(([label,desc,route,Icon])=>{const I=Icon as typeof Users;return <button type="button" key={String(route)} onClick={()=>setCurrentRoute(String(route))}><span className="ix-dash-icon"><I size={19}/></span><span><b>{String(label)}</b><small>{String(desc)}</small></span><ChevronRight size={15}/></button>;})}</div>
+                    {role!=='ADMIN'&&!data.farms.length&&<section className="ix-dash-card"><div className="ix-dash-card-head"><div><h2>Get connected to a farm</h2><p>Assignments are controlled by the farm owner.</p></div></div><div className="ix-dash-tool-grid"><article className="ix-dash-tool"><h3>Share your account email</h3><p>{user?.email}</p><Button variant="outline" onClick={()=>navigator.clipboard.writeText(user?.email||'').then(()=>setMessage('Email copied.')).catch(()=>setError('Could not copy email.'))}>Copy email</Button></article><article className="ix-dash-tool"><h3>Check assignments</h3><p>After a farmer grants access, refresh the workspace to view records.</p><Button variant="outline" onClick={load}>Refresh assignments</Button></article></div></section>}
+                  </div>}
 
                   {role === 'ADMIN' ? (
                     <Administration data={data} send={send} page={page} />
