@@ -2,7 +2,7 @@
 
 ## Connected workspaces
 
-IndiaX records crop applications, livestock treatments and harvests in PostgreSQL. A farmer can share records with approved specialists and follow a harvest through lab reporting and regulatory review. The sign-in page also offers separate sample accounts. Demo changes are temporary.
+IndiaX records crop applications, livestock treatments and harvests in PostgreSQL. A farmer can share records with approved specialists and follow a harvest through lab reporting and regulatory review. The sign-in page offers sample accounts in the same role-specific application shell and pages as authenticated accounts. Demo mutations stay in browser memory; live mutations use the authenticated API and PostgreSQL. Sample role switching is unavailable to authenticated users.
 
 | Workspace | Workflow |
 | --- | --- |
@@ -17,12 +17,12 @@ IndiaX records crop applications, livestock treatments and harvests in PostgreSQ
 1. Use Node 22 or later and a fresh PostgreSQL database. In `indiax-backend`, run `npm ci`. Create a private `.env` with `DATABASE_URL` and a random `JWT_SECRET` of at least 32 characters. Use fresh credentials. Never deploy the sample seed accounts.
 2. Run `npm run prisma:push`, then `npm run build`. To create the first administrator, run `node scripts/bootstrap-admin.mjs operator@example.org` with a new administrator address in a private terminal. Save the generated password. This command refuses to run if an admin already exists.
 3. Run `npm start`. In a second terminal, run `npm ci` and `npm run dev` from `frontend`. Open `http://localhost:5173`. The development proxy targets port 5000.
-4. New registrations start as farmers. A specialist must register without creating a farm. After identity checks, the administrator assigns the role. Farmers grant and revoke access under **Team & batches**. Changing a specialist’s role removes previous assignments.
-5. For optional estimates, install `indiax-ai-engine/requirements.txt` into an isolated Python environment. From that directory run `python generate_datasets.py`, `python train_models.py`, then `python -m uvicorn crop_service:app --port 8000`. Select a saved application under **Operational intelligence & advisory tools**. The random forests use synthetic data. Unsupported inputs and unavailable models produce errors. Predictions never change batch status. The PHI tool compares the application date with a user-entered label interval, the AMU tool compares recorded treatment duration with an entered reference and flags review, and One Health illustrates possible transfer pathways for records on the same farm. These tools do not establish regulatory compliance, resistance, actual contamination or food safety.
+4. New registrations start as farmers. A specialist must register without creating a farm. After identity checks, the administrator assigns the role. Farmers grant and revoke access under **Farm team & access**. Changing a specialist’s role removes previous assignments.
+5. For optional estimates, install `indiax-ai-engine/requirements.txt` into an isolated Python environment. From that directory run `python generate_datasets.py`, `python train_models.py`, then `python -m uvicorn crop_service:app --port 8000`. Select **Diagnostic intelligence** and a saved application. The demo runs crop inference through a validated sample-only endpoint without a saved-record lookup. The random forests use synthetic data. Unsupported inputs and unavailable models produce errors. Predictions never change batch status. The PHI tool compares the application date with a user-entered label interval, the AMU tool compares recorded treatment duration with an entered reference and flags review, and One Health illustrates possible transfer pathways for records on the same farm. These tools do not establish regulatory compliance, resistance, actual contamination or food safety.
 
 ### Live analytics and traceability
 
-The signed-in workspace displays charts and a timeline derived from recorded farm activity. The branded intro is skippable. Demo accounts continue to use temporary sample data.
+The shared workspace offers separate pages for holdings, parcels, crop cycles, applications, herds, withdrawal intervals, traceability, reporting and role-scoped evidence. Parcel locations use recorded coordinates (not invented boundaries). CSV exports reflect visible records. The dashboard displays charts and a timeline derived from recorded activity. The branded intro is skippable. Demo accounts continue to use temporary sample data.
 
 ### Evidence and limits
 
@@ -32,7 +32,7 @@ QR pages show crop, batch code, date, quantity and status. They exclude account 
 
 ### Test and deploy
 
-Use a disposable local database. Set `NODE_ENV=test`, `DATABASE_URL` and `JWT_SECRET` in both the API and test process environments. Start the built API on port 5000, then run `npm test` in `indiax-backend`. Set `TEST_AI=1` to exercise the running model as well. Tests create accounts, roles, a synthetic limit and farm records.
+Use a disposable local database. Set `NODE_ENV=test`, `DATABASE_URL` and `JWT_SECRET` in both the API and test process environments. Start the built API on port 5000, then run `npm test` in `indiax-backend`. Set `TEST_AI=1` to exercise the running model as well. Tests create accounts, roles, a synthetic limit and farm records. For browser smoke testing, start Vite on 5173 and the disposable API on 5000, install Playwright locally (without changing the lockfile if desired), and run `NODE_ENV=test node frontend/tests/portal.cjs` with the same local DATABASE_URL. Set CHROMIUM_PATH if using an installed Chromium. The browser test checks matching demo/live navigation, mutations, persistence and narrow-screen navigation.
 
 The existing Render Node service builds the frontend alongside the API. Set `SERVE_CLIENT=true` and `AI_SERVICE_URL` to the existing Python service origin. The API uses the configured `DATABASE_URL`. Never run seed scripts against the live database. For separate frontend hosting, set `VITE_API_URL` to the API origin ending in `/api/v1` at build time and set `FRONTEND_URL` on the backend. Set proxy depth only when it matches the network topology.
 

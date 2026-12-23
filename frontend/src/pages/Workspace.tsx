@@ -12,7 +12,7 @@ import {
   Stethoscope,
   Waypoints,
 } from 'lucide-react';
-import { apiClient } from '../api/client';
+import { usePortalApi } from '../api/portal';
 import { useApp } from '../context/AppContext';
 import { Button } from '../components/ui/Button';
 import { LiveAnalytics, ChartDatum } from '../components/workspace/LiveAnalytics';
@@ -191,6 +191,7 @@ function Review({
   send: Submit;
   filter: string;
 }) {
+  const {isDemo,setCurrentRoute}=useApp();
   const batches = farm.batches || [];
   if (!batches.length) {
     return (
@@ -237,6 +238,7 @@ function Review({
               <a
                 className="font-mono"
                 href={'/?verify=' + encodeURIComponent(b.batchCode)}
+                onClick={isDemo?e=>{e.preventDefault();setCurrentRoute('verify-'+b.batchCode)}:undefined}
                 target="_blank"
                 rel="noreferrer"
               >
@@ -332,7 +334,7 @@ function Review({
   );
 }
 
-function Administration({ data, send }: { data: Data; send: Submit }) {
+function Administration({ data, send, page }: { data: Data; send: Submit; page: string }) {
   const [q, setQ] = useState('');
   const users = data.users || [];
   const rules = data.rules || [];
@@ -348,13 +350,13 @@ function Administration({ data, send }: { data: Data; send: Submit }) {
 
   return (
     <>
-      <LiveAnalytics
+      {page==="dashboard" && <LiveAnalytics
         title="Accounts by role"
         subtitle="Live directory breakdown across registered workspaces"
         data={roleChartData}
-      />
+      />}
 
-      <section className="ix-card">
+      {["dashboard","accounts"].includes(page) && <section className="ix-card">
         <h3>Account roles · {users.length}</h3>
         <p>
           Verify identity before granting a role. A role change removes previous
@@ -397,9 +399,9 @@ function Administration({ data, send }: { data: Data; send: Submit }) {
               )}
             </div>
           ))}
-      </section>
+      </section>}
 
-      <section className="ix-card">
+      {["dashboard","rules"].includes(page) && <section className="ix-card">
         <h3>Residue limits · {rules.length}</h3>
         <p>
           Use a checked source for each crop and analyte. A new entry replaces
@@ -436,9 +438,9 @@ function Administration({ data, send }: { data: Data; send: Submit }) {
             ))}
           </div>
         )}
-      </section>
+      </section>}
 
-      <section className="ix-card">
+      {["dashboard","audit"].includes(page) && <section className="ix-card">
         <h3>Recent activity</h3>
         {!audit.length && <p>No audit events recorded yet.</p>}
         {audit.map((a, i) => (
@@ -452,23 +454,26 @@ function Administration({ data, send }: { data: Data; send: Submit }) {
             </span>
           </div>
         ))}
-      </section>
+      </section>}
     </>
   );
 }
 
-export function Workspace({ children }: { children: React.ReactNode }) {
-  const { user, logout } = useApp();
+export function Workspace({ page = 'dashboard',selectedFarmId='',onFarmChange }: { page?: string;selectedFarmId?:string;onFarmChange?:(id:string)=>void }) {
+  const { user, isDemo } = useApp();
+  const apiClient = usePortalApi();
+
   const role = user?.role || 'FARMER';
   const [data, setData] = useState<Data>();
   const [error, setError] = useState('');
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
-  const [tab, setTab] = useState('Records');
-  const [farmId, setFarmId] = useState('');
+  const tab = page === 'inbox' ? 'Inbox' : page === 'team' ? 'Team & batches' : 'Records';
+  const [farmId, setLocalFarmId] = useState(selectedFarmId);
+  const setFarmId=(id:string)=>{setLocalFarmId(id);onFarmChange?.(id);};
   const [filter, setFilter] = useState('');
   const latest = useRef(0);
-  const ledger = role === 'FARMER' || role === 'VETERINARIAN';
+
 
   async function load() {
     const version = ++latest.current;
@@ -505,7 +510,7 @@ export function Workspace({ children }: { children: React.ReactNode }) {
     try {
       await apiClient.post('/workspace', body);
       target?.reset();
-      setMessage('Changes saved.');
+      setMessage(isDemo ? 'Changes saved for this demo session.' : 'Changes saved.');
       await load();
     } catch (e: any) {
       setError(e.message);
@@ -516,6 +521,11 @@ export function Workspace({ children }: { children: React.ReactNode }) {
 
   const selected = data?.farms.find((f) => f.id === farmId) || data?.farms[0];
   const batches = data?.farms.flatMap((f) => f.batches || []) || [];
+  function exportEvidence(){
+    const rows=[['Farm','Batch','Crop','Status','Sample','Analyte','Measured mg/kg','Comparison','Source'],...(data?.farms||[]).flatMap(f=>(f.batches||[]).flatMap(b=>b.labResults.length?b.labResults.map(r=>[f.name,b.batchCode,b.crop,b.status,r.sampleCode,r.chemical,r.measuredValue,r.result,r.source||'']):[[f.name,b.batchCode,b.crop,b.status,'','','','','']]))];
+    const csv=rows.map(row=>row.map(v=>'"'+String(v).replace(/^[=+@-]/,"'$&").replace(/"/g,'""')+'"').join(',')).join('\n');
+    const url=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));const a=document.createElement('a');a.href=url;a.download='indiax-evidence.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+  }
 
   const batchChartData: ChartDatum[] = [
     { name: 'Pending', value: batches.filter((b) => b.status === 'PENDING').length, color: '#1d70b8' },
@@ -540,55 +550,7 @@ export function Workspace({ children }: { children: React.ReactNode }) {
         ];
 
   return (
-    <div className="ix-shell">
-      <header className="ix-head">
-        <div>
-          <span className="ix-brand-mark">
-            <span className="ix-brand-icon" aria-hidden="true">
-              <Sprout size={18} strokeWidth={2.2} />
-            </span>
-            <b>IndiaX</b>
-          </span>
-          <span className="ix-role-pill">{titles[role] || role}</span>
-          <button
-            type="button"
-            aria-label="Notifications"
-            onClick={() => setTab(tab === 'Inbox' ? 'Records' : 'Inbox')}
-          >
-            <Bell size={16} />
-            <span className="ix-bell-count">{data?.alerts.length || 0}</span>
-          </button>
-          <button type="button" aria-label="Sign out" onClick={logout}>
-            <LogOut size={16} />
-            <span className="hidden sm:inline">Sign out</span>
-          </button>
-        </div>
-      </header>
-
-      <div className="ix-tabs-bar">
-        <nav className="ix-tabs" aria-label="Workspace navigation">
-          {[
-            'Records',
-            ...(role === 'FARMER' ? ['Team & batches'] : []),
-            'Inbox',
-          ].map((t) => (
-            <button
-              key={t}
-              type="button"
-              aria-pressed={t === tab}
-              onClick={() => {
-                setTab(t);
-                setMessage('');
-                void load();
-              }}
-            >
-              {t}
-            </button>
-          ))}
-          <span>{user?.fullName}</span>
-        </nav>
-      </div>
-
+    <div>
       {error && (
         <div className="ix-error" role="alert">
           <span>{error}</span>
@@ -603,18 +565,17 @@ export function Workspace({ children }: { children: React.ReactNode }) {
         </button>
       )}
 
-      {ledger && tab === 'Records' ? (
-        children
-      ) : (
+      {(
         <main className="ix-work">
           <div className="ix-line" style={{ marginBottom: '0.6rem' }}>
             <h1>
               {tab === 'Inbox'
                 ? 'Notifications'
                 : tab === 'Records'
-                  ? titles[role]
+                  ? ({rules:'Residue limit registry',accounts:'Account roles',audit:'System audit ledger',lab:'Laboratory reports',traceability:'Harvest batch queue',reviews:'Batch reviews',farms:'Assigned farms',reports:'Evidence reports'}[page] || titles[role])
                   : tab}
             </h1>
+            {page==="reports" && data && <Button variant="outline" onClick={exportEvidence}>Download evidence CSV</Button>}
             <Button variant="outline" onClick={load}>
               <RefreshCw size={15} /> Refresh
             </Button>
@@ -651,17 +612,21 @@ export function Workspace({ children }: { children: React.ReactNode }) {
                 </>
               ) : (
                 <>
-                  <section className="ix-stats">
+                  {page === "dashboard" && <section className="ix-stats">
                     {stats.map(([l, v]) => (
                       <div key={l}>
                         <b>{v}</b>
                         {l}
                       </div>
                     ))}
-                  </section>
+                  </section>}
 
                   {role === 'ADMIN' ? (
-                    <Administration data={data} send={send} />
+                    <Administration data={data} send={send} page={page} />
+                  ) : page === 'rules' ? (
+                    <section className="ix-card"><h2>Sourced residue limits</h2>{!data.rules?.length && <p>No published limits yet. Contact the administrator for a sourced rule.</p>}{data.rules?.map(r=><div key={r.id} className="ix-result"><b>{r.commodity} · {r.chemical.activeIngredient}</b><p>{r.value} mg/kg · {r.sourceReference}</p></div>)}</section>
+                  ) : page === 'farms' ? (
+                    <section className="ix-card"><h2>Assigned farms</h2>{data.farms.length===0 && <p>No assigned farms.</p>}{data.farms.map(f=><div className="ix-result" key={f.id}><b>{f.name}</b><p>{f.district} · {f.batches?.length||0} recorded batches</p></div>)}</section>
                   ) : !selected ? (
                     <section className="ix-card">
                       <p>
@@ -671,12 +636,12 @@ export function Workspace({ children }: { children: React.ReactNode }) {
                     </section>
                   ) : (
                     <>
-                      <LiveAnalytics
+                      {page === "dashboard" && <LiveAnalytics
                         title="Batch status overview"
                         subtitle="Live harvest pipeline across your assigned farms"
                         data={batchChartData}
                         emptyText="Record a harvest batch to see status distribution."
-                      />
+                      />}
 
                       <div className="ix-line" style={{ marginTop: '1.2rem' }}>
                         <label>
@@ -704,15 +669,15 @@ export function Workspace({ children }: { children: React.ReactNode }) {
                         />
                       </div>
 
-                      {role === 'FARMER' && (
+                      {role === 'FARMER' && page === 'team' && (
                         <Access key={selected.id} farm={selected} send={send} />
                       )}
-                      <Review
+                      {page !== "team" && <Review
                         farm={selected}
                         role={role}
                         send={send}
                         filter={filter}
-                      />
+                      />}
                     </>
                   )}
                 </>
@@ -733,12 +698,15 @@ export function Estimate({
   treatments = [],
   farmFields = [],
   isVet = false,
+  expanded = false,
 }: {
   applications: { id: string; label: string; unit: string }[];
   treatments?: { id: string; label: string }[];
   farmFields?: { id: string; label: string }[];
   isVet?: boolean;
+  expanded?: boolean;
 }) {
+  const apiClient = usePortalApi();
   const availableTabs: { id: IntelTab; label: string; Icon: React.ElementType }[] = [
     ...(!isVet && applications.length
       ? [
@@ -790,7 +758,7 @@ export function Estimate({
   };
 
   return (
-    <details className="ix-card">
+    <details className="ix-card" open={expanded || undefined}>
       <summary>
         <Activity size={18} /> Operational intelligence &amp; advisory tools
       </summary>

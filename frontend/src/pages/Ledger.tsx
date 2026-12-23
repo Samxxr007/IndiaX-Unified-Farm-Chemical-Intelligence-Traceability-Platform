@@ -1,8 +1,9 @@
 import { Estimate } from './Workspace';
-import { useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
+const ParcelMap = lazy(()=>import('../components/workspace/ParcelMap'));
 import { QRCodeSVG } from 'qrcode.react';
 import { RefreshCw, Sprout, ShieldCheck } from 'lucide-react';
-import { apiClient } from '../api/client';
+import { usePortalApi } from '../api/portal';
 import { useApp } from '../context/AppContext';
 import { Button } from '../components/ui/Button';
 import { LiveAnalytics, ChartDatum } from '../components/workspace/LiveAnalytics';
@@ -30,7 +31,8 @@ type Farm = {
     id: string;
     name: string;
     areaHectares: number;
-    cropCycles: { crop: { name: string } }[];
+    latitude?: number|null; longitude?: number|null;
+    cropCycles: { crop: { name: string }; plantingDate?: string; expectedHarvestDate?: string }[];
     applications: (Product & {
       applicationDate: string;
       quantity: number;
@@ -137,6 +139,8 @@ function fields(kind: Kind, f?: Farm) {
       <>
         {input('name', 'Field name')}
         {input('areaHectares', 'Area (ha)', 'number')}
+        <label>Latitude (optional)<input type='number' name='latitude' min={-90} max={90} step='any'/></label>
+        <label>Longitude (optional)<input type='number' name='longitude' min={-180} max={180} step='any'/></label>
         {input('crop', 'Crop')}
         {input('plantingDate', 'Planted on', 'date')}
         {input('expectedHarvestDate', 'Expected harvest', 'date')}
@@ -273,11 +277,17 @@ function events(f: Farm) {
   ].sort((a, b) => b.date.localeCompare(a.date));
 }
 
-export function Ledger() {
-  const { user } = useApp();
+export function Ledger({ page = 'dashboard',selectedFarmId='',onFarmChange }: { page?: string;selectedFarmId?:string;onFarmChange?:(id:string)=>void }) {
+  const { user, isDemo, setCurrentRoute } = useApp();
+  const apiClient = usePortalApi();
+  const overview = page === 'dashboard';
+  const pageTitle: Record<string,string> = {dashboard:'Executive overview',farms:'Holding & estates',fields:'Fields & parcels',crops:'Crop cycles',applications:'Chemical applications',livestock:'Livestock & treatments',risk:'Diagnostic intelligence',traceability:'Traceability & QR',reports:'Operational reports',calendar:'Withdrawal calendar'};
+  const pageActions: Record<string,Kind[]> = {dashboard:Object.keys(actions) as Kind[],farms:['farm'],fields:['field'],crops:['field'],applications:['application'],livestock:['unit','treatment'],traceability:['batch'],calendar:['treatment']};
+
   const vet = user?.role === 'VETERINARIAN';
   const [farms, setFarms] = useState<Farm[]>([]);
-  const [id, setId] = useState('');
+  const [id, setLocalId] = useState(selectedFarmId);
+  const setId=(id:string)=>{setLocalId(id);onFarmChange?.(id);};
   const [kind, setKind] = useState<Kind | null>(null);
   const [busy, setBusy] = useState(true);
   const [error, setError] = useState('');
@@ -325,7 +335,16 @@ export function Ledger() {
     }
   }
 
-  const rows = farm ? events(farm) : [];
+  const allRows = farm ? events(farm) : [];
+  const rows = allRows.filter(row => page === 'applications' ? row.kind === 'Application' : ['livestock','calendar'].includes(page) ? row.kind === 'Treatment' : page === 'traceability' ? row.kind === 'Harvest' : true);
+  const showHistory = ['dashboard','applications','livestock','traceability','reports','calendar'].includes(page);
+  const showAssets = ['dashboard','fields','crops','livestock','farms'].includes(page);
+  const showEstimate = page === 'risk';
+  function download() {
+    const sheet = [['Date','Type','Title','Details','Batch','Status'],...rows.map(r=>[r.date.slice(0,10),r.kind,r.title,r.detail,r.code,r.status])].map(row=>row.map(v=>'"'+String(v??'').replace(/^[=+@-]/,"'$&").replace(/"/g,'""')+'"').join(',')).join('\n');
+    const url=URL.createObjectURL(new Blob([sheet],{type:'text/csv;charset=utf-8'}));
+    const a=document.createElement('a');a.href=url;a.download='indiax-records.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+  }
   const totalApplications = farm
     ? farm.fields.reduce((n, f) => n + f.applications.length, 0)
     : 0;
@@ -381,7 +400,7 @@ export function Ledger() {
   return (
     <main className="ix-work">
       <div className="ix-line" style={{ marginBottom: '0.6rem' }}>
-        <h1>{vet ? 'Herd treatments' : 'Farm ledger'}</h1>
+        <h1>{overview && vet ? 'Veterinary AMU cockpit' : pageTitle[page] || 'Farm ledger'}</h1>
         <div className="flex flex-wrap gap-2 items-center">
           {farm && (
             <select
@@ -420,7 +439,7 @@ export function Ledger() {
 
       {saved && (
         <div className="ix-card" role="status" style={{ background: '#e7f4ec', borderColor: '#b8dfc4' }}>
-          <strong style={{ color: '#14492f' }}>Record saved to PostgreSQL.</strong>
+          <strong style={{ color: '#14492f' }}>{isDemo ? 'Sample record saved for this demo session.' : 'Record saved to PostgreSQL.'}</strong>
         </div>
       )}
       {error && (
@@ -435,10 +454,11 @@ export function Ledger() {
               ? 'No assigned farms yet. Ask the farmer to grant access to your account email.'
               : 'Add your first farm to start recording field applications, livestock treatments and harvests.'}
           </p>
+          {!vet && page!=='farms' && !overview && <Button onClick={()=>setCurrentRoute('farms')}>Open farm setup</Button>}
         </section>
       )}
 
-      {farm && (
+      {farm && overview && (
         <section className="ix-stats">
           <div>
             <b>
@@ -464,7 +484,7 @@ export function Ledger() {
       )}
 
       <div className="flex gap-2 flex-wrap" style={{ marginBlock: '0.85rem' }}>
-        {(Object.keys(actions) as Kind[]).map((k) => {
+        {(pageActions[page] || []).map((k) => {
           if (
             (vet && k !== 'treatment') ||
             (k !== 'farm' && !farm) ||
@@ -516,38 +536,43 @@ export function Ledger() {
 
       {farm && (
         <>
-          <LiveAnalytics
+          {overview && <LiveAnalytics
             title="Operational record mix"
             subtitle={`${farm.name} · ${farm.district}, ${farm.state} · ${farm.totalAreaHectares} ha`}
             data={activityChartData}
             emptyText="Log your first application, treatment, or harvest batch to see activity breakdown."
-          />
+          />}
 
-          <Estimate
+          {showEstimate && <Estimate
+            expanded
             key={farm.id}
             applications={applications}
             treatments={treatments}
             farmFields={farmFields}
             isVet={vet}
-          />
+          />}
+          {showEstimate && !applications.length && !treatments.length && <section className="ix-card">Add an application or treatment to unlock advisory tools.</section>}
 
           <div
-            className="grid md:grid-cols-[1fr_2fr] gap-4 items-start"
+            className={overview ? "grid md:grid-cols-[1fr_2fr] gap-4 items-start" : "grid gap-4 items-start"}
             style={{ marginTop: '1rem' }}
           >
-            <aside className="ix-card" style={{ margin: 0 }}>
+            {page==='fields' && <Suspense fallback={<p>Loading parcel map…</p>}><ParcelMap fields={farm.fields}/></Suspense>}
+            {showAssets && <aside className="ix-card" style={{ margin: 0 }}>
               <h2 style={{ marginBottom: '0.75rem' }}>
                 {vet ? 'Herds & flocks' : 'Fields & livestock'}
               </h2>
-              {farm.fields.map((f) => (
+              {page === 'farms' && farms.map(f=><button key={f.id} className="ix-result w-full text-left" onClick={()=>setId(f.id)}><b>{f.name}</b><p>{f.district}, {f.state} · {f.totalAreaHectares} ha</p></button>)}
+              {['dashboard','fields','crops'].includes(page) && farm.fields.map((f) => (
                 <div key={f.id} className="ix-result" style={{ marginBlock: '0.5rem' }}>
                   <b>{f.name}</b>
                   <p style={{ margin: '0.15rem 0 0' }}>
                     {f.cropCycles[0]?.crop.name} · {f.areaHectares} ha
+                    {page === 'crops' && <><br/>Planted: {f.cropCycles[0]?.plantingDate?.slice(0,10)||'Not recorded'} · Expected harvest: {f.cropCycles[0]?.expectedHarvestDate?.slice(0,10)||'Not recorded'}</>}
                   </p>
                 </div>
               ))}
-              {farm.livestockUnits.map((u) => (
+              {['dashboard','livestock'].includes(page) && farm.livestockUnits.map((u) => (
                 <div key={u.id} className="ix-result" style={{ marginBlock: '0.5rem' }}>
                   <b>{u.name}</b>
                   <p style={{ margin: '0.15rem 0 0' }}>
@@ -562,11 +587,12 @@ export function Ledger() {
                     : 'Add a field or herd to unlock record entry.'}
                 </p>
               )}
-            </aside>
+            </aside>}
 
-            <section className="ix-card" style={{ margin: 0 }}>
+            {showHistory && <section className="ix-card" style={{ margin: 0 }}>
               <div className="ix-line" style={{ marginBottom: '0.75rem' }}>
-                <h2>Record history</h2>
+                <h2>{page==='reports'?'Exportable record history':page==='calendar'?'Recorded treatment & withdrawal dates':'Record history'}</h2>
+                {page==='reports' && <Button variant="outline" onClick={download}>Download CSV</Button>}
                 <span className="ix-mono-pill">{rows.length}</span>
               </div>
               <input
@@ -578,6 +604,7 @@ export function Ledger() {
                 style={{ marginBottom: '0.75rem' }}
               />
               {!rows.length && <p>No records yet.</p>}
+              {page==='calendar' && farm.livestockUnits.flatMap(u=>u.treatments.map(t=><div className="ix-result" key={t.id}><b>{u.name} · {t.chemical.tradeName}</b><p>Recorded administration {t.startDate.slice(0,10)} · Entered interval ends {new Date(new Date(t.startDate).getTime()+t.withdrawalPeriodDays*86400000).toISOString().slice(0,10)}. Confirm with veterinarian.</p></div>))}
               {rows
                 .filter((row) =>
                   Object.values(row)
@@ -618,6 +645,7 @@ export function Ledger() {
                               {(row.status || 'PENDING').replace(/_/g, ' ')}
                             </div>
                             <a
+                              onClick={isDemo ? e=>{e.preventDefault();setCurrentRoute("verify-"+row.code)} : undefined}
                               href={url}
                               target="_blank"
                               rel="noreferrer"
@@ -632,7 +660,7 @@ export function Ledger() {
                     </article>
                   );
                 })}
-            </section>
+            </section>}
           </div>
         </>
       )}
@@ -641,12 +669,13 @@ export function Ledger() {
 }
 
 export function BatchLookup({ code }: { code: string }) {
-  const { setCurrentRoute } = useApp();
+  const { setCurrentRoute, isDemo } = useApp();
+  const apiClient = usePortalApi();
   const [batch, setBatch] = useState<Batch>();
   const [error, setError] = useState('');
 
   useEffect(() => {
-    if (!/^IX-[a-f0-9-]{36}$/.test(code)) {
+    if (!(isDemo ? /^DEMO-[a-f0-9-]{36}$/ : /^IX-[a-f0-9-]{36}$/).test(code)) {
       setError('Unknown batch code. No verification available.');
       return;
     }
@@ -678,7 +707,7 @@ export function BatchLookup({ code }: { code: string }) {
                 IndiaX Passport
               </strong>
               <span style={{ fontSize: '0.78rem', color: '#cfe8da' }}>
-                Public harvest batch lookup
+                {isDemo ? 'Sample passport · not public evidence' : 'Public harvest batch lookup'}
               </span>
             </div>
           </div>

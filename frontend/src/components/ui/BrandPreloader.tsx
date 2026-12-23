@@ -41,6 +41,7 @@ export const BrandPreloader: React.FC<BrandPreloaderProps> = ({
     const triggerExit = () => {
       if (finished) return;
       finished = true;
+      cancelAnimationFrame(rafId);
       setProgress(100);
       setExiting(true);
       const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;

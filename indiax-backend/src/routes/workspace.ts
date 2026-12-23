@@ -193,6 +193,7 @@ workspace.get('/', async (req, res, next) => {
     sendSuccess(res, {
       alerts,
       role,
+      rules,
       farms: farms.map((f) => ({
         id: f.id,
         name: f.name,

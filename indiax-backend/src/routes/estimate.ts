@@ -27,6 +27,21 @@ const schema = z.object({
   phi_days_required: number.pipe(z.number().int().min(0).max(365)),
 });
 
+// Public sandbox inference: no account data or saved-record lookup.
+estimate.post('/demo', validate(schema.omit({ applicationId: true }).extend({
+  crop: z.string().min(1).max(80),
+  chemical: z.string().min(1).max(100),
+  quantity: z.number().positive().max(1e9),
+  application_frequency: z.number().int().min(1).max(1000),
+  days_since_last_spray: z.number().int().min(0).max(36500),
+})), async (req, res, next) => {
+  try {
+    const response = await axios.post(env.AI_SERVICE_URL + '/predict-pesticide-risk', req.body, {timeout: 10000, headers: aiHeaders()});
+    const result = z.object({riskLevel:z.enum(['LOW','MEDIUM','HIGH']),riskScore:z.number().min(0).max(100),modelVersion:z.literal('indiax-rf-pesticide-v1.1'),trainingData:z.literal('synthetic')}).parse(response.data);
+    sendSuccess(res,{...result,frequency:req.body.application_frequency,days:req.body.days_since_last_spray});
+  } catch (e) { next(Errors.BAD_REQUEST('Sample model unavailable or unsupported crop/product.')); }
+});
+
 estimate.post(
   '/',
   authenticate,

@@ -757,3 +757,31 @@
     grid-template-columns: 1fr;
   }
 }
+
+/* One shared application shell — the demo's agronomy palette, live data contracts. */
+.ix-portal{display:flex;height:100dvh;overflow:hidden;background:#f6f4ee;color:#1e2a24}
+.ix-portal-sidebar{width:256px;flex:0 0 256px;background:#14281d;color:#faf8f5;display:flex;flex-direction:column;border-right:1px solid #294d38;z-index:40}
+.ix-portal-brand{display:flex;align-items:center;gap:12px;padding:16px;text-align:left;border-bottom:1px solid #294d38;background:#0e1e15;color:inherit}
+.ix-portal-logo{width:38px;height:38px;background:#2d6a4f;color:#d8f3dc;border-radius:9px;display:grid;place-items:center}
+.ix-portal-brand b{display:block;font-size:16px}.ix-portal-brand small,.ix-portal-role small,.ix-portal-profile small{display:block;color:#a7d7b5;font-size:11px}
+.ix-portal-role{display:flex;align-items:center;gap:9px;background:#1b4d3e;border:1px solid #32634a;border-radius:8px;padding:11px;margin:14px 12px 5px;font-size:13px}
+.ix-portal-dot{display:inline-block;width:8px;height:8px;background:#52b788;border-radius:50%;flex:none}
+.ix-portal-menu{flex:1;overflow-y:auto;padding:12px 10px;display:flex;flex-direction:column;gap:20px}
+.ix-portal-menu h2{font:700 10px/1.4 ui-monospace,monospace;color:#a7d7b5;letter-spacing:.065em;padding:0 8px 6px}
+.ix-portal-menu button{display:flex;align-items:center;gap:10px;width:100%;text-align:left;padding:11px 9px;border-radius:7px;color:#d4e8db;font-weight:600;font-size:12px}
+.ix-portal-menu button:hover,.ix-portal-menu button[aria-current]{color:#fff;background:#28563d}
+.ix-portal-menu button[aria-current]{box-shadow:inset 3px 0 #83cf9d}
+.ix-portal-menu svg{flex:none}.ix-portal-profile{display:flex;align-items:center;gap:9px;padding:13px 12px;background:#0e1e15;border-top:1px solid #294d38;font-size:12px}
+.ix-portal-profile>div:nth-child(2){flex:1;min-width:0;overflow-wrap:anywhere}.ix-portal-profile button{padding:7px}
+.ix-portal-avatar{width:32px;height:32px;display:grid;place-items:center;border-radius:50%;background:#2d6a4f;color:#d8f3dc;flex:none}
+.ix-portal-main{flex:1;min-width:0;display:flex;flex-direction:column;overflow:hidden}
+.ix-portal-top{display:flex;align-items:center;gap:12px;padding:10px 24px;min-height:64px;background:#faf8f5;border-bottom:1px solid #dedcd2}
+.ix-portal-top>div:nth-of-type(1){flex:1;min-width:0}.ix-portal-top small{display:block;color:#516259;font-size:11px}.ix-portal-top b{display:block;color:#11372b;font-size:15px}
+.ix-portal-top-actions{display:flex;align-items:center;gap:12px}.ix-portal-top-actions>button{padding:8px;border:1px solid #e2e0d7;border-radius:8px;background:white}
+.ix-role-select{display:flex;align-items:center;gap:7px;font-size:12px;color:#516259}.ix-role-select select{border:1px solid #dedcd2;border-radius:7px;background:white;padding:8px;color:#11372b;font-size:12px}
+.ix-live-indicator{font-size:11px;color:#28563d;display:flex;align-items:center;gap:6px}
+.ix-portal-content{flex:1;overflow-y:auto;padding:18px 0 30px;min-width:0}.ix-portal-content .ix-work{padding-top:0}
+.ix-demo-banner{margin:0 20px 16px;padding:10px 14px;background:#e6f1e8;border:1px solid #bed9c5;border-radius:8px;font-size:12px;color:#1b4d3e}
+.ix-mobile-menu,.ix-mobile-close,.ix-portal-scrim{display:none}
+@media(max-width:767px){.ix-mobile-menu,.ix-mobile-close{display:block;padding:5px}.ix-mobile-close{margin-left:auto}.ix-portal-sidebar{position:fixed;inset:0 auto 0 0;transform:translateX(-100%);transition:transform .2s ease;width:min(280px,85vw)}.ix-portal-sidebar.is-open{transform:translateX(0)}.ix-portal-scrim{display:block;position:fixed;inset:0;background:#14281d80;z-index:35}.ix-portal-top{padding:10px 12px;gap:8px}.ix-role-select span,.ix-live-indicator{display:none}.ix-portal-content{padding-top:12px}.ix-demo-banner{margin:0 12px 12px}.ix-portal-top-actions{gap:6px}}
+@media(max-width:767px){.ix-portal-sidebar:not(.is-open){visibility:hidden;transition:transform .2s ease,visibility 0s .2s}.ix-portal-sidebar.is-open{visibility:visible}.ix-portal-top b{overflow-wrap:anywhere}}

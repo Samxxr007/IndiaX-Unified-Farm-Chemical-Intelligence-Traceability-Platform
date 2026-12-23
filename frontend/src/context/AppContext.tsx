@@ -366,7 +366,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         const newUrl = `${window.location.origin}/?verify=${batchCode}`;
         window.history.pushState({ route }, '', newUrl);
       } else {
-        const newUrl = window.location.origin + window.location.pathname;
+        const newUrl = window.location.origin + '/';
         window.history.pushState({ route }, '', newUrl);
       }
     }
@@ -374,13 +374,17 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   // Listen for browser back/forward and URL changes
   useEffect(() => {
-    const handlePopState = () => {
+    const handlePopState = (event: PopStateEvent | HashChangeEvent) => {
       const searchParams = new URLSearchParams(window.location.search);
       const verifyParam = searchParams.get('verify') || searchParams.get('batch');
       if (verifyParam) {
         setCurrentRouteState(`verify-${verifyParam}`);
       } else if (window.location.hash.includes('verify-')) {
         setCurrentRouteState(window.location.hash.replace('#', ''));
+      } else if ('state' in event && typeof event.state?.route === 'string') {
+        setCurrentRouteState(event.state.route);
+      } else {
+        setCurrentRouteState('dashboard');
       }
     };
     window.addEventListener('popstate', handlePopState);

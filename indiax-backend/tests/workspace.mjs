@@ -106,7 +106,11 @@ if (process.env.TEST_AI === '1') {
   const estimate = await call('/estimate', owner.token, scenario);
   assert.equal(estimate.frequency, 1);
   assert(Number.isFinite(estimate.riskScore));
-  console.log('Crop prediction passed');
+  const {applicationId: _unused, ...features}=scenario;
+  const demo = await call('/estimate/demo', null, {...features,crop:'Rice',chemical:'Coragen 18.5 SC',quantity:15,application_frequency:1,days_since_last_spray:10});
+  assert.equal(demo.trainingData,'synthetic');
+  assert(Number.isFinite(demo.riskScore));
+  console.log('Crop prediction and isolated demo inference passed');
 }
 await post(owner, { action: 'role', userId: other.id, role: 'REGULATOR' }, 403);
 await post(admin, { action: 'role', userId: owner.id, role: 'REGULATOR' }, 403);

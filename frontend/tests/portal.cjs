@@ -1,0 +1,50 @@
+// Run only against the disposable local API and Vite development server. Requires Playwright.
+if(process.env.NODE_ENV!=="test" || !process.env.DATABASE_URL || !["localhost","127.0.0.1"].includes(new URL(process.env.DATABASE_URL).hostname)) throw new Error("Use a disposable local test database.");
+const { chromium }=require('playwright');
+const assert=require('node:assert/strict');
+(async()=>{
+ const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH || undefined,headless:true,args:['--no-sandbox']});
+ const page=await browser.newPage({viewport:{width:1440,height:900}});
+ const errs=[];page.on('pageerror',e=>errs.push(e.message));
+ await page.goto('http://127.0.0.1:5173');
+ await page.getByText('Explore demo accounts').click({timeout:15000});
+ await page.getByRole('button',{name:/Farmer$/}).click();
+ await page.getByRole('heading',{name:'Executive overview',exact:true}).waitFor();
+ const demoNav=await page.locator('.ix-portal-menu button').allTextContents();
+ await page.getByRole('button',{name:'Holding & estates'}).click();
+ await page.getByRole('button',{name:'Add farm'}).click();
+ await page.getByLabel('Farm name').fill('Demo UI Test Farm');
+ await page.getByLabel('District',{exact:true}).fill('Chennai');
+ await page.getByLabel('State',{exact:true}).fill('Tamil Nadu');
+ await page.getByLabel('Area (ha)').fill('5');
+ await page.getByRole('button',{name:'Save record'}).click();
+ await page.getByText('Sample record saved for this demo session.').waitFor();
+ await page.getByRole('button',{name:'Executive overview'}).click();
+ await page.getByRole('heading',{name:'Executive overview'}).waitFor();
+
+ await page.getByLabel('Demo role').selectOption('LABORATORY');
+ await page.getByRole('button',{name:'Laboratory reports'}).click();
+ await page.getByText('Report measurement').first().waitFor();
+ await page.getByLabel('Demo role').selectOption('ADMIN');
+ await page.getByRole('button',{name:'Account roles'}).click();
+ await page.getByText('Sample applicant').waitFor();
+ await page.getByRole('button',{name:'Sign out'}).click();
+ const email='ui-test-'+Date.now()+'@example.org', password='TemporaryTestPass_123';
+ const register=await fetch('http://127.0.0.1:5000/api/v1/auth/register',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email,password,fullName:'UI test farmer'})});assert.equal(register.status,201);
+ await page.getByLabel('Email',{exact:true}).fill(email);await page.getByLabel('Password',{exact:true}).fill(password);await page.getByRole('button',{name:'Sign In',exact:true}).click();
+ await page.getByRole('heading',{name:'Executive overview',exact:true}).waitFor();
+ assert.deepEqual(await page.locator('.ix-portal-menu button').allTextContents(),demoNav);
+ assert.equal(await page.getByLabel('Demo role').count(),0);
+ assert.equal(await page.getByText('Demo UI Test Farm').count(),0);
+ await page.getByRole('button',{name:'Holding & estates'}).click();await page.getByRole('button',{name:'Add farm'}).click();
+ await page.getByLabel('Farm name').fill('Live UI Test Farm');await page.getByLabel('District',{exact:true}).fill('Chennai');await page.getByLabel('State',{exact:true}).fill('Tamil Nadu');await page.getByLabel('Area (ha)').fill('5');
+ await page.getByRole('button',{name:'Save record'}).click();await page.getByText('Record saved to PostgreSQL.').waitFor();
+ await page.getByRole('button',{name:'Fields & parcels'}).click();await page.getByRole('button',{name:'Add field'}).click();
+ await page.getByLabel('Field name').fill('North Field');await page.getByLabel('Area (ha)').fill('2');await page.getByLabel('Crop',{exact:true}).fill('Tomato');await page.getByLabel('Planted on').fill('2025-01-01');await page.getByLabel('Expected harvest').fill('2025-05-01');
+ await page.getByRole('button',{name:'Save record'}).click();await page.getByText('Record saved to PostgreSQL.').waitFor();
+ await page.getByRole('button',{name:'Crop cycles'}).click();await page.getByText('North Field',{exact:true}).waitFor();
+ await page.reload();await page.getByRole('heading',{name:'Executive overview'}).waitFor({timeout:15000});await page.getByText('North Field',{exact:true}).waitFor();
+
+ await page.setViewportSize({width:390,height:844});await page.getByRole('button',{name:'Open navigation'}).click();await page.getByRole('button',{name:'Traceability & QR'}).click();await page.getByRole('heading',{name:'Traceability & QR'}).waitFor();assert(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth));
+ await page.waitForTimeout(250);assert.deepEqual(errs,[]);await browser.close();console.log('Browser parity: demo/live same nav, demo creation, lab and admin, live creation and persistence, mobile navigation passed');
+})().catch(e=>{console.error(e);process.exit(1)});

@@ -45,11 +45,14 @@ const field = {
   name: 'East',
   areaHectares: 3,
   crop: 'Tomato',
+  latitude: '13.08', longitude: '80.27',
   plantingDate: '2025-02-01',
   expectedHarvestDate: '2025-05-01',
 };
 await add(field, b, 404);
+await add({...field, longitude:''}, a, 400);
 const { id: fieldId } = await add(field);
+assert.equal((await call('/ledger',a))[0].fields[0].latitude,13.08);
 await add(field, a, 400);
 const { id: unitId } = await add({
   kind: 'unit',

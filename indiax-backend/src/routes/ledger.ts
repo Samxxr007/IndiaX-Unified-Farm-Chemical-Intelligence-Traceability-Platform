@@ -29,6 +29,7 @@ const recorded = date.refine(
     new Date(Date.now() + 19800000).toISOString().slice(0, 10),
   'Future date',
 );
+const coordinate = (min:number,max:number) => z.union([z.literal('').transform(()=>undefined), z.coerce.number().min(min).max(max)]).optional();
 const product = {
   tradeName: name,
   activeIngredient: name,
@@ -49,6 +50,8 @@ const record = z.discriminatedUnion('kind', [
     farmId: id,
     name,
     areaHectares: amount,
+    latitude: coordinate(-90,90),
+    longitude: coordinate(-180,180),
     crop: name,
     plantingDate: recorded,
     expectedHarvestDate: date,
@@ -180,6 +183,7 @@ ledgerRouter.post('/', validate(record), async (req, res, next) => {
           }
           const { kind, crop, plantingDate, expectedHarvestDate, ...data } =
             input;
+          if ((data.latitude === undefined) !== (data.longitude === undefined)) throw Errors.BAD_REQUEST('Enter both parcel coordinates or neither.');
           if (expectedHarvestDate < plantingDate)
             throw Errors.BAD_REQUEST('Harvest must follow planting.');
           if (
