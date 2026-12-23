@@ -1,16 +1,22 @@
 import { useEffect, useState, FormEvent, useRef } from 'react';
 import {
   Bell,
+  Clock,
   FlaskConical,
   LogOut,
+  RefreshCw,
   Sprout,
   Users,
   ShieldCheck,
   Activity,
+  Stethoscope,
+  Waypoints,
 } from 'lucide-react';
 import { apiClient } from '../api/client';
 import { useApp } from '../context/AppContext';
 import { Button } from '../components/ui/Button';
+import { LiveAnalytics, ChartDatum } from '../components/workspace/LiveAnalytics';
+import { TraceabilityTimeline } from '../components/workspace/TraceabilityTimeline';
 import './workspace.css';
 
 type User = {
@@ -70,17 +76,27 @@ type Data = {
     user?: User;
   }[];
 };
-const titles = {
+
+const titles: Record<string, string> = {
   ADMIN: 'Administration',
   LABORATORY: 'Laboratory',
   REGULATOR: 'Batch reviews',
   VETERINARIAN: 'Veterinary care',
   FARMER: 'Farm operations',
 };
+
 const roles = ['FARMER', 'VETERINARIAN', 'LABORATORY', 'REGULATOR'];
 const day = (date: string) => date?.slice(0, 10);
 type Action = Record<string, string>;
 type Submit = (body: Action, form?: HTMLFormElement) => Promise<void>;
+
+const statusTone = (status: string) => {
+  if (status === 'VERIFIED' || status === 'WITHIN LIMIT') return 'ok';
+  if (status === 'HOLD' || status === 'NO RULE') return 'warn';
+  if (status === 'REJECTED' || status === 'EXCEEDS LIMIT') return 'danger';
+  return 'info';
+};
+
 function field(
   name: string,
   label: string,
@@ -115,6 +131,7 @@ function field(
     </label>
   );
 }
+
 function form(send: Submit, params: Action) {
   return (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -125,11 +142,13 @@ function form(send: Submit, params: Action) {
     );
   };
 }
+
 function Access({ farm, send }: { farm: Farm; send: Submit }) {
+  const members = farm.members || [];
   return (
     <details className="ix-card">
       <summary>
-        <Users /> Farm team · {farm.members.length}
+        <Users size={18} /> Farm team · {members.length}
       </summary>
       <p>
         Assign approved specialists by email. Veterinarians see herds and
@@ -139,10 +158,13 @@ function Access({ farm, send }: { farm: Farm; send: Submit }) {
         {field('email', 'Specialist email', 'email')}
         <Button>Grant access</Button>
       </form>
-      {farm.members.map((m) => (
-        <div key={m.id} className="ix-line">
+      {members.map((m) => (
+        <div key={m.id} className="ix-line" style={{ marginTop: '0.85rem' }}>
           <span>
-            {m.fullName} · {m.role}
+            <strong>{m.fullName}</strong>{' '}
+            <span className="ix-chip" data-tone="info" style={{ marginLeft: '0.35rem' }}>
+              {m.role}
+            </span>
           </span>
           <Button
             variant="outline"
@@ -157,6 +179,7 @@ function Access({ farm, send }: { farm: Farm; send: Submit }) {
     </details>
   );
 }
+
 function Review({
   farm,
   role,
@@ -169,118 +192,170 @@ function Review({
   filter: string;
 }) {
   const batches = farm.batches || [];
-  if (!batches.length) return <p>No harvests recorded for this farm.</p>;
+  if (!batches.length) {
+    return (
+      <section className="ix-card">
+        <p>No harvests recorded for this farm yet.</p>
+      </section>
+    );
+  }
+  const filtered = batches.filter((b) =>
+    [b.batchCode, b.crop, b.field, b.status]
+      .join(' ')
+      .toLowerCase()
+      .includes(filter.toLowerCase()),
+  );
+  if (!filtered.length) {
+    return (
+      <section className="ix-card">
+        <p>No batches match “{filter}”.</p>
+      </section>
+    );
+  }
   return (
     <>
-      {batches
-        .filter((b) =>
-          [b.batchCode, b.crop, b.field, b.status]
-            .join(' ')
-            .toLowerCase()
-            .includes(filter.toLowerCase()),
-        )
-        .map((b) => {
-          const closed = ['VERIFIED', 'REJECTED'].includes(b.status);
-          const allowed =
-            b.labResults.length > 0 &&
-            b.labResults.every((r) => r.result === 'WITHIN LIMIT');
-          return (
-            <article key={b.id} className="ix-card">
-              <div className="ix-line">
-                <h3>
-                  {b.crop || 'Harvest'} · {b.field}
-                </h3>
-                <strong className="ix-chip">
-                  {b.status.replace(/_/g, ' ')}
-                </strong>
-              </div>
+      {filtered.map((b) => {
+        const closed = ['VERIFIED', 'REJECTED'].includes(b.status);
+        const allowed =
+          b.labResults.length > 0 &&
+          b.labResults.every((r) => r.result === 'WITHIN LIMIT');
+        const hasExceedance = b.labResults.some(
+          (r) => r.result === 'EXCEEDS LIMIT',
+        );
+        return (
+          <article key={b.id} className="ix-card">
+            <div className="ix-line">
+              <h3>
+                {b.crop || 'Harvest'} · {b.field}
+              </h3>
+              <strong className="ix-chip" data-tone={statusTone(b.status)}>
+                {b.status.replace(/_/g, ' ')}
+              </strong>
+            </div>
+            <p>
+              {day(b.harvestDate)} · {b.quantity} {b.quantityUnit} ·{' '}
+              <a
+                className="font-mono"
+                href={'/?verify=' + encodeURIComponent(b.batchCode)}
+                target="_blank"
+                rel="noreferrer"
+              >
+                {b.batchCode}
+              </a>
+            </p>
+
+            <TraceabilityTimeline
+              status={b.status}
+              labCount={b.labResults.length}
+              hasExceedance={hasExceedance}
+              batchCode={b.batchCode}
+            />
+
+            {b.notes && (
               <p>
-                {day(b.harvestDate)} · {b.quantity} {b.quantityUnit} ·{' '}
-                <a
-                  href={'/?verify=' + encodeURIComponent(b.batchCode)}
-                  target="_blank"
-                  rel="noreferrer"
-                >
-                  {b.batchCode}
-                </a>
+                <strong>Reviewer note:</strong> {b.notes}
               </p>
-              {b.notes && <p>Reviewer note · {b.notes}</p>}
-              {b.labResults.map((r, i) => (
-                <div key={i} className="ix-result">
+            )}
+            {b.labResults.map((r, i) => (
+              <div key={i} className="ix-result">
+                <div className="ix-result-head">
                   <b>
                     {r.chemical} · {r.measuredValue} mg/kg
                   </b>
-                  <p>
-                    {r.sampleCode} · {day(r.testDate)} · {r.laboratory} ·{' '}
-                    {r.testMethod}
-                  </p>
-                  <strong>{r.result}</strong>
-                  {r.limit != null && (
-                    <p>
-                      Current workspace limit · {r.limit} mg/kg · {r.source}
-                    </p>
-                  )}
+                  <span className="ix-chip" data-tone={statusTone(r.result)}>
+                    {r.result}
+                  </span>
                 </div>
-              ))}
-              {!b.labResults.length && <p>Awaiting laboratory results</p>}
-              {!closed && role === 'LABORATORY' && (
-                <details>
-                  <summary>
-                    <FlaskConical /> Report measurement
-                  </summary>
-                  <form onSubmit={form(send, { action: 'lab', batchId: b.id })}>
-                    {field('sampleCode', 'Sample ID')}
-                    {field('chemical', 'Analyte')}
-                    {field('measurement', 'Measurement (mg/kg)', 'number')}
-                    {field('method', 'Test method')}
-                    {field('testDate', 'Test date', 'date')}
-                    <Button>Submit report</Button>
-                  </form>
-                </details>
-              )}
-              {!closed && role === 'REGULATOR' && (
-                <details>
-                  <summary>
-                    <ShieldCheck /> Review evidence
-                  </summary>
+                <p>
+                  <span className="font-mono">{r.sampleCode}</span> ·{' '}
+                  {day(r.testDate)} · {r.laboratory} · {r.testMethod}
+                </p>
+                {r.limit != null && (
                   <p>
-                    Verification closes the batch. It applies only to reported
-                    measurements against configured limits. Missing rules or
-                    readings above a limit block verification.
+                    Workspace limit: {r.limit} mg/kg · {r.source}
                   </p>
-                  <form
-                    key={b.updatedAt}
-                    onSubmit={form(send, {
-                      action: 'decision',
-                      batchId: b.id,
-                      version: b.updatedAt,
-                    })}
-                  >
-                    {field(
-                      'outcome',
-                      'Decision',
-                      'text',
-                      allowed
-                        ? ['VERIFIED', 'HOLD', 'REJECTED']
-                        : ['HOLD', 'REJECTED'],
-                    )}
-                    {field('reason', 'Reason')}
-                    <Button>Record decision</Button>
-                  </form>
-                </details>
-              )}
-            </article>
-          );
-        })}
+                )}
+              </div>
+            ))}
+            {!b.labResults.length && <p>Awaiting laboratory results.</p>}
+
+            {!closed && role === 'LABORATORY' && (
+              <details>
+                <summary>
+                  <FlaskConical size={17} /> Report measurement
+                </summary>
+                <form onSubmit={form(send, { action: 'lab', batchId: b.id })}>
+                  {field('sampleCode', 'Sample ID')}
+                  {field('chemical', 'Analyte')}
+                  {field('measurement', 'Measurement (mg/kg)', 'number')}
+                  {field('method', 'Test method')}
+                  {field('testDate', 'Test date', 'date')}
+                  <Button>Submit report</Button>
+                </form>
+              </details>
+            )}
+            {!closed && role === 'REGULATOR' && (
+              <details>
+                <summary>
+                  <ShieldCheck size={17} /> Review evidence
+                </summary>
+                <p>
+                  Verification closes the batch. It applies only to reported
+                  measurements against configured limits. Missing rules or
+                  readings above a limit block verification.
+                </p>
+                <form
+                  key={b.updatedAt}
+                  onSubmit={form(send, {
+                    action: 'decision',
+                    batchId: b.id,
+                    version: b.updatedAt,
+                  })}
+                >
+                  {field(
+                    'outcome',
+                    'Decision',
+                    'text',
+                    allowed
+                      ? ['VERIFIED', 'HOLD', 'REJECTED']
+                      : ['HOLD', 'REJECTED'],
+                  )}
+                  {field('reason', 'Reason')}
+                  <Button>Record decision</Button>
+                </form>
+              </details>
+            )}
+          </article>
+        );
+      })}
     </>
   );
 }
+
 function Administration({ data, send }: { data: Data; send: Submit }) {
   const [q, setQ] = useState('');
+  const users = data.users || [];
+  const rules = data.rules || [];
+  const audit = data.audit || [];
+
+  const roleChartData: ChartDatum[] = [
+    { name: 'Farmers', value: users.filter((u) => u.role === 'FARMER').length, color: '#1b4d3e' },
+    { name: 'Vets', value: users.filter((u) => u.role === 'VETERINARIAN').length, color: '#2d6a4f' },
+    { name: 'Labs', value: users.filter((u) => u.role === 'LABORATORY').length, color: '#1d70b8' },
+    { name: 'Regulators', value: users.filter((u) => u.role === 'REGULATOR').length, color: '#b45309' },
+    { name: 'Admins', value: users.filter((u) => u.role === 'ADMIN').length, color: '#516259' },
+  ].filter((d) => d.value > 0);
+
   return (
     <>
+      <LiveAnalytics
+        title="Accounts by role"
+        subtitle="Live directory breakdown across registered workspaces"
+        data={roleChartData}
+      />
+
       <section className="ix-card">
-        <h3>Account roles · {data.users.length}</h3>
+        <h3>Account roles · {users.length}</h3>
         <p>
           Verify identity before granting a role. A role change removes previous
           farm assignments. Administrative roles require operator access.
@@ -292,21 +367,21 @@ function Administration({ data, send }: { data: Data; send: Submit }) {
           value={q}
           onChange={(e) => setQ(e.target.value)}
         />
-        {data.users
+        {users
           .filter((u) =>
             (u.fullName + ' ' + u.email)
               .toLowerCase()
               .includes(q.toLowerCase()),
           )
           .map((u) => (
-            <div key={u.id} className="ix-line">
+            <div key={u.id} className="ix-line" style={{ marginTop: '0.85rem' }}>
               <div>
                 <b>{u.fullName}</b>
                 <p>
-                  {u.email} · {u.role}
+                  {u.email} · <span className="ix-mono-pill">{u.role}</span>
                 </p>
               </div>
-              {u.role !== 'ADMIN' && !u._count.ownedFarms && (
+              {u.role !== 'ADMIN' && !u._count?.ownedFarms && (
                 <form
                   key={u.role}
                   onSubmit={form(send, { action: 'role', userId: u.id })}
@@ -323,8 +398,9 @@ function Administration({ data, send }: { data: Data; send: Submit }) {
             </div>
           ))}
       </section>
+
       <section className="ix-card">
-        <h3>Residue limits</h3>
+        <h3>Residue limits · {rules.length}</h3>
         <p>
           Use a checked source for each crop and analyte. A new entry replaces
           the active limit for that pair.
@@ -345,28 +421,45 @@ function Administration({ data, send }: { data: Data; send: Submit }) {
           {field('source', 'Source and version')}
           <Button>Publish limit</Button>
         </form>
-        {data.rules.map((r) => (
-          <p key={r.id}>
-            {r.commodity} · {r.chemical.activeIngredient} · {r.value} mg/kg ·{' '}
-            {r.sourceReference}
-          </p>
-        ))}
+        {rules.length > 0 && (
+          <div style={{ marginTop: '1rem' }}>
+            {rules.map((r) => (
+              <div key={r.id} className="ix-result">
+                <div className="ix-result-head">
+                  <b>
+                    {r.commodity} · {r.chemical.activeIngredient}
+                  </b>
+                  <span className="ix-mono-pill">{r.value} mg/kg</span>
+                </div>
+                <p>{r.sourceReference}</p>
+              </div>
+            ))}
+          </div>
+        )}
       </section>
+
       <section className="ix-card">
         <h3>Recent activity</h3>
-        {data.audit.map((a, i) => (
-          <p key={i}>
-            {new Date(a.timestamp).toLocaleString()} · {a.user?.fullName} ·{' '}
-            {a.entityType || a.action}
-          </p>
+        {!audit.length && <p>No audit events recorded yet.</p>}
+        {audit.map((a, i) => (
+          <div key={i} className="ix-line" style={{ paddingBlock: '0.5rem' }}>
+            <span>
+              <strong>{a.user?.fullName || 'System'}</strong> ·{' '}
+              {a.entityType || a.action}
+            </span>
+            <span className="font-mono" style={{ fontSize: '0.76rem', color: '#516259' }}>
+              {new Date(a.timestamp).toLocaleString()}
+            </span>
+          </div>
         ))}
       </section>
     </>
   );
 }
+
 export function Workspace({ children }: { children: React.ReactNode }) {
   const { user, logout } = useApp();
-  const role = user.role;
+  const role = user?.role || 'FARMER';
   const [data, setData] = useState<Data>();
   const [error, setError] = useState('');
   const [message, setMessage] = useState('');
@@ -376,6 +469,7 @@ export function Workspace({ children }: { children: React.ReactNode }) {
   const [filter, setFilter] = useState('');
   const latest = useRef(0);
   const ledger = role === 'FARMER' || role === 'VETERINARIAN';
+
   async function load() {
     const version = ++latest.current;
     try {
@@ -387,10 +481,11 @@ export function Workspace({ children }: { children: React.ReactNode }) {
       }
       setData(result);
       setError('');
-    } catch (e) {
+    } catch (e: any) {
       if (version === latest.current) setError(e.message);
     }
   }
+
   useEffect(() => {
     void load();
     const timer = setInterval(() => {
@@ -401,6 +496,7 @@ export function Workspace({ children }: { children: React.ReactNode }) {
       latest.current++;
     };
   }, []);
+
   const send: Submit = async (body, target) => {
     if (busy) return;
     setBusy(true);
@@ -411,86 +507,107 @@ export function Workspace({ children }: { children: React.ReactNode }) {
       target?.reset();
       setMessage('Changes saved.');
       await load();
-    } catch (e) {
+    } catch (e: any) {
       setError(e.message);
     } finally {
       setBusy(false);
     }
   };
+
   const selected = data?.farms.find((f) => f.id === farmId) || data?.farms[0];
   const batches = data?.farms.flatMap((f) => f.batches || []) || [];
-  const stats =
+
+  const batchChartData: ChartDatum[] = [
+    { name: 'Pending', value: batches.filter((b) => b.status === 'PENDING').length, color: '#1d70b8' },
+    { name: 'In review', value: batches.filter((b) => b.status === 'UNDER_REVIEW').length, color: '#5b8fb9' },
+    { name: 'On hold', value: batches.filter((b) => b.status === 'HOLD').length, color: '#d97706' },
+    { name: 'Verified', value: batches.filter((b) => b.status === 'VERIFIED').length, color: '#1f7a44' },
+    { name: 'Rejected', value: batches.filter((b) => b.status === 'REJECTED').length, color: '#b42318' },
+  ];
+
+  const stats: [string, number | undefined][] =
     role === 'ADMIN'
       ? [
-          ['Accounts', data?.users?.length],
-          ['Active rules', data?.rules?.length],
-          ['Recent events', data?.audit?.length],
+          ['Accounts', data?.users?.length ?? 0],
+          ['Active rules', data?.rules?.length ?? 0],
+          ['Recent events', data?.audit?.length ?? 0],
         ]
       : [
-          ['Assigned farms', data?.farms.length],
-          [
-            'Awaiting results',
-            batches.filter((b) => b.status === 'PENDING').length,
-          ],
-          [
-            'In review',
-            batches.filter((b) => b.status === 'UNDER_REVIEW').length,
-          ],
-          ['On hold', batches.filter((b) => b.status === 'HOLD').length],
+          ['Assigned farms', data?.farms.length ?? 0],
+          ['Awaiting results', batches.filter((b) => b.status === 'PENDING').length],
+          ['In review', batches.filter((b) => b.status === 'UNDER_REVIEW').length],
+          ['Verified', batches.filter((b) => b.status === 'VERIFIED').length],
         ];
+
   return (
     <div className="ix-shell">
       <header className="ix-head">
         <div>
-          <Sprout size={24} />
-          <b>IndiaX</b>
-          <span>{titles[role]}</span>
+          <span className="ix-brand-mark">
+            <span className="ix-brand-icon" aria-hidden="true">
+              <Sprout size={18} strokeWidth={2.2} />
+            </span>
+            <b>IndiaX</b>
+          </span>
+          <span className="ix-role-pill">{titles[role] || role}</span>
           <button
+            type="button"
             aria-label="Notifications"
             onClick={() => setTab(tab === 'Inbox' ? 'Records' : 'Inbox')}
           >
-            <Bell size={17} /> {data?.alerts.length || 0}
+            <Bell size={16} />
+            <span className="ix-bell-count">{data?.alerts.length || 0}</span>
           </button>
-          <button aria-label="Sign out" onClick={logout}>
-            <LogOut size={18} />
+          <button type="button" aria-label="Sign out" onClick={logout}>
+            <LogOut size={16} />
+            <span className="hidden sm:inline">Sign out</span>
           </button>
         </div>
       </header>
-      <nav className="ix-tabs">
-        {[
-          'Records',
-          ...(role === 'FARMER' ? ['Team & batches'] : []),
-          'Inbox',
-        ].map((t) => (
-          <button
-            key={t}
-            aria-pressed={t === tab}
-            onClick={() => {
-              setTab(t);
-              setMessage('');
-              void load();
-            }}
-          >
-            {t}
-          </button>
-        ))}
-        <span>{user.fullName}</span>
-      </nav>
+
+      <div className="ix-tabs-bar">
+        <nav className="ix-tabs" aria-label="Workspace navigation">
+          {[
+            'Records',
+            ...(role === 'FARMER' ? ['Team & batches'] : []),
+            'Inbox',
+          ].map((t) => (
+            <button
+              key={t}
+              type="button"
+              aria-pressed={t === tab}
+              onClick={() => {
+                setTab(t);
+                setMessage('');
+                void load();
+              }}
+            >
+              {t}
+            </button>
+          ))}
+          <span>{user?.fullName}</span>
+        </nav>
+      </div>
+
       {error && (
         <div className="ix-error" role="alert">
-          {error} <button onClick={load}>Retry</button>
+          <span>{error}</span>
+          <button type="button" onClick={load} style={{ textDecoration: 'underline', fontWeight: 700 }}>
+            Retry
+          </button>
         </div>
       )}
       {message && (
-        <button className="ix-feedback" onClick={() => setMessage('')}>
-          {message} ×
+        <button type="button" className="ix-feedback" onClick={() => setMessage('')}>
+          {message} · Dismiss
         </button>
       )}
+
       {ledger && tab === 'Records' ? (
         children
       ) : (
         <main className="ix-work">
-          <div className="ix-line">
+          <div className="ix-line" style={{ marginBottom: '0.6rem' }}>
             <h1>
               {tab === 'Inbox'
                 ? 'Notifications'
@@ -499,20 +616,28 @@ export function Workspace({ children }: { children: React.ReactNode }) {
                   : tab}
             </h1>
             <Button variant="outline" onClick={load}>
-              Refresh
+              <RefreshCw size={15} /> Refresh
             </Button>
           </div>
           {!data ? (
-            <p>Loading records…</p>
+            <section className="ix-card">
+              <p>Loading records…</p>
+            </section>
           ) : (
             <fieldset disabled={busy}>
               {tab === 'Inbox' ? (
                 <>
-                  {!data.alerts.length && <p>You’re all caught up.</p>}
+                  {!data.alerts.length && (
+                    <section className="ix-card">
+                      <p>You’re all caught up. Alerts update every 30 seconds.</p>
+                    </section>
+                  )}
                   {data.alerts.map((a) => (
-                    <div key={a.id} className="ix-card">
-                      <b>{a.title}</b>
-                      <p>{a.message}</p>
+                    <div key={a.id} className="ix-card ix-line">
+                      <div>
+                        <b>{a.title}</b>
+                        <p>{a.message}</p>
+                      </div>
                       <Button
                         variant="outline"
                         onClick={() =>
@@ -534,16 +659,26 @@ export function Workspace({ children }: { children: React.ReactNode }) {
                       </div>
                     ))}
                   </section>
+
                   {role === 'ADMIN' ? (
                     <Administration data={data} send={send} />
                   ) : !selected ? (
-                    <p>
-                      No farms yet. A farm owner can assign a specialist using
-                      their account email.
-                    </p>
+                    <section className="ix-card">
+                      <p>
+                        No farms yet. A farm owner can assign a specialist using
+                        their account email.
+                      </p>
+                    </section>
                   ) : (
                     <>
-                      <div className="ix-line">
+                      <LiveAnalytics
+                        title="Batch status overview"
+                        subtitle="Live harvest pipeline across your assigned farms"
+                        data={batchChartData}
+                        emptyText="Record a harvest batch to see status distribution."
+                      />
+
+                      <div className="ix-line" style={{ marginTop: '1.2rem' }}>
                         <label>
                           Farm
                           <select
@@ -561,12 +696,14 @@ export function Workspace({ children }: { children: React.ReactNode }) {
                           </select>
                         </label>
                         <input
+                          type="search"
                           placeholder="Find batch, field or status"
                           aria-label="Find batch"
                           value={filter}
                           onChange={(e) => setFilter(e.target.value)}
                         />
                       </div>
+
                       {role === 'FARMER' && (
                         <Access key={selected.id} farm={selected} send={send} />
                       )}
@@ -587,99 +724,298 @@ export function Workspace({ children }: { children: React.ReactNode }) {
     </div>
   );
 }
+
+/* ── Unified Advisory Intelligence Suite (4 live owner-scoped endpoints) ───── */
+type IntelTab = 'pesticide' | 'phi' | 'amr' | 'onehealth';
+
 export function Estimate({
   applications,
+  treatments = [],
+  farmFields = [],
+  isVet = false,
 }: {
   applications: { id: string; label: string; unit: string }[];
+  treatments?: { id: string; label: string }[];
+  farmFields?: { id: string; label: string }[];
+  isVet?: boolean;
 }) {
-  const [answer, setAnswer] = useState('');
+  const availableTabs: { id: IntelTab; label: string; Icon: React.ElementType }[] = [
+    ...(!isVet && applications.length
+      ? [
+          { id: 'pesticide' as IntelTab, label: 'Crop risk', Icon: Activity },
+          { id: 'phi' as IntelTab, label: 'PHI safety', Icon: Clock },
+        ]
+      : []),
+    ...(treatments.length
+      ? [{ id: 'amr' as IntelTab, label: 'Vet AMU check', Icon: Stethoscope }]
+      : []),
+    ...(!isVet && treatments.length && farmFields.length
+      ? [{ id: 'onehealth' as IntelTab, label: 'One Health', Icon: Waypoints }]
+      : []),
+  ];
+
+  const [active, setActive] = useState<IntelTab>(availableTabs[0]?.id ?? 'pesticide');
+  const [result, setResult] = useState<{
+    risk?: string;
+    title: string;
+    detail: string;
+    badge?: string;
+  } | null>(null);
+  const [error, setError] = useState('');
   const [pending, setPending] = useState(false);
-  if (!applications.length) return null;
+
+  if (!availableTabs.length) return null;
+
+  const currentTab = availableTabs.some((t) => t.id === active)
+    ? active
+    : availableTabs[0].id;
+
+  const runEstimate = async (endpoint: string, body: Action, format: (r: any) => {
+    risk?: string;
+    title: string;
+    detail: string;
+    badge?: string;
+  }) => {
+    setPending(true);
+    setError('');
+    setResult(null);
+    try {
+      const r = await apiClient.post<any>(endpoint, body);
+      setResult(format(r));
+    } catch (e: any) {
+      setError(e.message || 'Advisory request failed.');
+    } finally {
+      setPending(false);
+    }
+  };
+
   return (
-    <details className="ix-work ix-card">
+    <details className="ix-card">
       <summary>
-        <Activity /> Explore crop risk
+        <Activity size={18} /> Operational intelligence &amp; advisory tools
       </summary>
       <p>
-        Experimental model trained on synthetic data. Use the same quantity unit
-        and treated area as the selected record. Estimates do not determine
-        harvest clearance or batch status.
+        Advisory checks powered by synthetic ML models and deterministic
+        stewardship rules. Results never change harvest clearance or batch
+        verification status.
       </p>
-      <form
-        onChange={() => setAnswer('')}
-        onSubmit={form(async (body) => {
-          setPending(true);
-          setAnswer('');
-          try {
-            const r = await apiClient.post<{
-              riskLevel: string;
-              riskScore: number;
-              days: number;
-              frequency: number;
-            }>('/estimate', body);
-            setAnswer(
-              r.riskLevel +
-                ' · ' +
-                r.riskScore +
-                '/100 · ' +
-                r.frequency +
-                ' applications through this date · ' +
-                r.days +
-                ' days since selected record',
-            );
-          } catch (e) {
-            setAnswer(e.message);
-          } finally {
-            setPending(false);
-          }
-        }, {})}
-      >
-        <label>
-          Application
-          <select required name="applicationId">
-            {applications.map((a) => (
-              <option key={a.id} value={a.id}>
-                {a.label}
+
+      <div className="ix-intel-tabs" role="tablist" aria-label="Intelligence tools">
+        {availableTabs.map(({ id, label, Icon }) => (
+          <button
+            key={id}
+            type="button"
+            className="ix-intel-tab"
+            aria-pressed={currentTab === id}
+            onClick={() => {
+              setActive(id);
+              setResult(null);
+              setError('');
+            }}
+          >
+            <Icon size={14} /> {label}
+          </button>
+        ))}
+      </div>
+
+      {currentTab === 'pesticide' && (
+        <form
+          onChange={() => {
+            setResult(null);
+            setError('');
+          }}
+          onSubmit={form(
+            (body) =>
+              runEstimate('/estimate', body, (r) => ({
+                risk: r.riskLevel,
+                title: `${r.riskLevel} pesticide risk · ${r.riskScore}/100`,
+                detail: `${r.frequency} application(s) through this date · ${r.days} day(s) since selected record.`,
+                badge: 'Synthetic RF model',
+              })),
+            {},
+          )}
+        >
+          <label>
+            Application
+            <select required name="applicationId">
+              {applications.map((a) => (
+                <option key={a.id} value={a.id}>
+                  {a.label}
+                </option>
+              ))}
+            </select>
+          </label>
+          {field('soil_type', 'Soil', 'text', [
+            'Black Clay',
+            'Red Loamy',
+            'Alluvial',
+            'Sandy Loam',
+            'Laterite',
+          ])}
+          {field('chemical_class', 'Chemical class', 'text', [
+            'Diamide',
+            'Strobilurin/Triazole',
+            'Neonicotinoid',
+            'Botanical',
+            'Organophosphate',
+            'Organochlorine',
+            'Dithiocarbamate',
+            'Avermectin',
+            'Triazole',
+          ])}
+          <label>
+            Restricted in scenario?
+            <select name="is_banned" required defaultValue="">
+              <option value="" disabled>
+                Select…
               </option>
-            ))}
-          </select>
-        </label>
-        {field('soil_type', 'Soil', 'text', [
-          'Black Clay',
-          'Red Loamy',
-          'Alluvial',
-          'Sandy Loam',
-          'Laterite',
-        ])}
-        {field('chemical_class', 'Chemical class', 'text', [
-          'Diamide',
-          'Strobilurin/Triazole',
-          'Neonicotinoid',
-          'Botanical',
-          'Organophosphate',
-          'Organochlorine',
-          'Dithiocarbamate',
-          'Avermectin',
-          'Triazole',
-        ])}
-        <label>
-          Restricted in scenario?
-          <select name="is_banned" required defaultValue="">
-            <option value="" disabled>
-              Select…
-            </option>
-            <option value="0">No</option>
-            <option value="1">Yes</option>
-          </select>
-        </label>
-        {field('recommended_dose', 'Label quantity for this area', 'number')}
-        {field('temperature_c', 'Temperature (°C)', 'number')}
-        {field('humidity_pct', 'Humidity (%)', 'number')}
-        {field('rainfall_mm', 'Rainfall (mm)', 'number')}
-        {field('phi_days_required', 'Label interval (days)', 'number')}
-        <Button isLoading={pending}>Estimate risk</Button>
-      </form>
-      <p aria-live="polite">{answer}</p>
+              <option value="0">No</option>
+              <option value="1">Yes</option>
+            </select>
+          </label>
+          {field('recommended_dose', 'Label quantity for this area', 'number')}
+          {field('temperature_c', 'Temperature (°C)', 'number')}
+          {field('humidity_pct', 'Humidity (%)', 'number')}
+          {field('rainfall_mm', 'Rainfall (mm)', 'number')}
+          {field('phi_days_required', 'Label interval (days)', 'number')}
+          <Button isLoading={pending}>Estimate risk</Button>
+        </form>
+      )}
+
+      {currentTab === 'phi' && (
+        <form
+          onChange={() => {
+            setResult(null);
+            setError('');
+          }}
+          onSubmit={form(
+            (body) =>
+              runEstimate('/estimate/harvest-safety', body, (r) => ({
+                risk: r.riskLevel,
+                title: r.isSafe
+                  ? `Pre-harvest interval elapsed (${r.daysElapsed}d / ${r.phiRequiredDays}d)`
+                  : `Wait ${r.daysRemaining} more day(s) (${r.daysElapsed}d / ${r.phiRequiredDays}d)`,
+                detail: r.explanation,
+                badge: r.source === 'ai-service' ? 'AI service' : 'Rule check',
+              })),
+            {},
+          )}
+        >
+          <label>
+            Application
+            <select required name="applicationId">
+              {applications.map((a) => (
+                <option key={a.id} value={a.id}>
+                  {a.label}
+                </option>
+              ))}
+            </select>
+          </label>
+          {field('phi_days_required', 'Product label PHI (days)', 'number')}
+          <Button isLoading={pending}>Check harvest interval</Button>
+        </form>
+      )}
+
+      {currentTab === 'amr' && (
+        <form
+          onChange={() => {
+            setResult(null);
+            setError('');
+          }}
+          onSubmit={form(
+            (body) =>
+              runEstimate('/estimate/amr-risk', body, (r) => ({
+                risk: r.riskLevel,
+                title: `${r.riskLevel} AMR stewardship risk · ${Math.round(r.amrRiskScore)}/100`,
+                detail: (r.reasons || []).join(' '),
+                badge: `${r.whoCiaClassification} · ${r.source === 'ai-service' ? 'AI service' : 'Rule check'}`,
+              })),
+            {},
+          )}
+        >
+          <label>
+            Treatment record
+            <select required name="treatmentId">
+              {treatments.map((t) => (
+                <option key={t.id} value={t.id}>
+                  {t.label}
+                </option>
+              ))}
+            </select>
+          </label>
+          {field('who_cia_category', 'WHO CIA category', 'text', [
+            'HPCIA',
+            'CIA',
+            'HIA',
+            'IA',
+            'UNKNOWN',
+          ])}
+          {field('duration_days', 'Actual course (days)', 'number')}
+          {field('standard_duration_days', 'Reference course (days)', 'number')}
+          <Button isLoading={pending}>Run AMU check</Button>
+        </form>
+      )}
+
+      {currentTab === 'onehealth' && (
+        <form
+          onChange={() => {
+            setResult(null);
+            setError('');
+          }}
+          onSubmit={form(
+            (body) =>
+              runEstimate('/estimate/one-health', body, (r) => ({
+                risk: r.riskLevel,
+                title: `${r.riskLevel} One Health transfer risk · ${Math.round(r.oneHealthScore)}/100`,
+                detail: `${r.alert} ${r.mitigation || ''}`.trim(),
+                badge: r.source === 'ai-service' ? 'AI service' : 'Rule check',
+              })),
+            {},
+          )}
+        >
+          <label>
+            Source herd treatment
+            <select required name="treatmentId">
+              {treatments.map((t) => (
+                <option key={t.id} value={t.id}>
+                  {t.label}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
+            Target crop field
+            <select required name="fieldId">
+              {farmFields.map((f) => (
+                <option key={f.id} value={f.id}>
+                  {f.label}
+                </option>
+              ))}
+            </select>
+          </label>
+          {field('composting_buffer_days', 'Composting buffer (days)', 'number')}
+          <Button isLoading={pending}>Assess transfer risk</Button>
+        </form>
+      )}
+
+      {error && (
+        <div className="ix-intel-output" data-risk="HIGH" role="alert">
+          {error}
+        </div>
+      )}
+      {result && (
+        <div
+          className="ix-intel-output"
+          data-risk={result.risk || 'LOW'}
+          aria-live="polite"
+        >
+          <div className="ix-intel-output-head">
+            <strong>{result.title}</strong>
+            {result.badge && <span className="ix-mono-pill">{result.badge}</span>}
+          </div>
+          <p style={{ margin: 0, color: 'inherit' }}>{result.detail}</p>
+        </div>
+      )}
     </details>
   );
 }

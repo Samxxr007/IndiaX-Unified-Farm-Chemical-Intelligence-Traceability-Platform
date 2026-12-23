@@ -1,0 +1,389 @@
+/* IndiaX Brand Preloader — Full-viewport choreographed reveal (4.6s min) */
+
+.ix-preloader {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  height: 100dvh;
+  width: 100%;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  background:
+    radial-gradient(circle at 50% 42%, #194b3b 0%, #103227 52%, #0a2019 100%);
+  color: #f4f7f2;
+  clip-path: inset(0% 0% 0% 0%);
+  opacity: 1;
+  transition:
+    clip-path 0.68s cubic-bezier(0.76, 0, 0.24, 1),
+    opacity 0.55s ease;
+  will-change: clip-path, opacity;
+}
+
+.ix-preloader[data-exiting='true'] {
+  clip-path: inset(0% 0% 100% 0%);
+  opacity: 0.92;
+  pointer-events: none;
+}
+
+/* Subtle topographic compass rings behind emblem */
+.ix-preloader-rings {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+}
+
+.ix-preloader-rings svg {
+  width: min(88vw, 760px);
+  height: min(88vw, 760px);
+  opacity: 0.24;
+}
+
+.ix-ring {
+  fill: none;
+  stroke: #b7e4c7;
+  stroke-width: 0.6;
+  transform-origin: center;
+}
+
+.ix-ring-dashed {
+  stroke-dasharray: 4 7;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .ix-ring-spin-slow {
+    animation: ix-orbit 42s linear infinite;
+  }
+  .ix-ring-spin-reverse {
+    animation: ix-orbit-rev 28s linear infinite;
+  }
+  .ix-ring-pulse {
+    animation: ix-breathe 3.8s ease-in-out infinite;
+  }
+}
+
+/* Center lockup */
+.ix-preloader-stage {
+  position: relative;
+  z-index: 2;
+  width: min(90vw, 440px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  padding: 1.5rem;
+}
+
+/* Authored IndiaX geometric emblem */
+.ix-emblem-wrap {
+  position: relative;
+  width: 96px;
+  height: 96px;
+  display: grid;
+  place-items: center;
+  margin-bottom: 1.4rem;
+}
+
+.ix-emblem-halo {
+  position: absolute;
+  inset: 0;
+  border-radius: 26px;
+  background: rgba(216, 243, 220, 0.08);
+  border: 1px solid rgba(216, 243, 220, 0.24);
+  box-shadow: 0 18px 45px rgba(4, 15, 11, 0.45);
+}
+
+.ix-emblem {
+  position: relative;
+  width: 58px;
+  height: 58px;
+  overflow: visible;
+}
+
+.ix-emblem-path {
+  fill: none;
+  stroke: #d8f3dc;
+  stroke-width: 2.3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.ix-emblem-accent {
+  fill: none;
+  stroke: #74c69d;
+  stroke-width: 2.3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.ix-emblem-node {
+  fill: #d8f3dc;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .ix-emblem-halo {
+    animation: ix-scale-in 0.75s cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+  .ix-emblem-path {
+    stroke-dasharray: 180;
+    stroke-dashoffset: 180;
+    animation: ix-draw 1.15s cubic-bezier(0.35, 0, 0.15, 1) 0.15s forwards;
+  }
+  .ix-emblem-accent {
+    stroke-dasharray: 100;
+    stroke-dashoffset: 100;
+    animation: ix-draw 0.9s cubic-bezier(0.35, 0, 0.15, 1) 0.58s forwards;
+  }
+  .ix-emblem-node {
+    opacity: 0;
+    transform-origin: center;
+    animation: ix-pop 0.45s cubic-bezier(0.22, 1, 0.36, 1) 1.05s forwards;
+  }
+}
+
+/* Wordmark & tagline */
+.ix-preloader-wordmark {
+  font-size: clamp(2.15rem, 6vw, 2.85rem);
+  font-weight: 700;
+  letter-spacing: -0.035em;
+  line-height: 1.05;
+  color: #ffffff;
+  margin: 0;
+}
+
+.ix-preloader-sub {
+  margin: 0.55rem 0 1.85rem;
+  font-size: 0.92rem;
+  line-height: 1.45;
+  color: #c6dfd0;
+  max-width: 34ch;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .ix-preloader-wordmark {
+    animation: ix-rise 0.65s cubic-bezier(0.22, 1, 0.36, 1) 0.35s both;
+  }
+  .ix-preloader-sub {
+    animation: ix-rise 0.65s cubic-bezier(0.22, 1, 0.36, 1) 0.52s both;
+  }
+}
+
+/* 4-node traceability chain */
+.ix-preloader-chain {
+  width: 100%;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  align-items: center;
+  gap: 0.35rem;
+  margin-bottom: 1.45rem;
+  position: relative;
+}
+
+.ix-preloader-chain::before {
+  content: '';
+  position: absolute;
+  top: 13px;
+  left: 12.5%;
+  right: 12.5%;
+  height: 1px;
+  background: rgba(216, 243, 220, 0.22);
+  z-index: 0;
+}
+
+.ix-chain-step {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.45rem;
+  font-size: 0.72rem;
+  font-weight: 500;
+  color: rgba(216, 243, 220, 0.48);
+  transition: color 0.35s ease;
+}
+
+.ix-chain-step[data-active='true'] {
+  color: #eefaf1;
+}
+
+.ix-chain-dot {
+  width: 26px;
+  height: 26px;
+  border-radius: 999px;
+  display: grid;
+  place-items: center;
+  background: #103227;
+  border: 1px solid rgba(216, 243, 220, 0.26);
+  color: rgba(216, 243, 220, 0.55);
+  transition:
+    background-color 0.35s ease,
+    border-color 0.35s ease,
+    color 0.35s ease,
+    transform 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.ix-chain-step[data-active='true'] .ix-chain-dot {
+  background: #d8f3dc;
+  border-color: #d8f3dc;
+  color: #0f3026;
+  transform: scale(1.06);
+}
+
+/* Progress track */
+.ix-preloader-progress-wrap {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+}
+
+.ix-preloader-track {
+  width: 100%;
+  height: 4px;
+  border-radius: 999px;
+  background: rgba(216, 243, 220, 0.16);
+  overflow: hidden;
+}
+
+.ix-preloader-fill {
+  height: 100%;
+  width: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #52b788 0%, #d8f3dc 100%);
+  transform-origin: left center;
+  transition: transform 0.18s linear;
+}
+
+.ix-preloader-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  font-size: 0.8rem;
+  color: #c2dccd;
+}
+
+.ix-preloader-pct {
+  font-family: 'JetBrains Mono', ui-monospace, monospace;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  color: #d8f3dc;
+  min-width: 3.4ch;
+  text-align: right;
+}
+
+/* Subtle skip control */
+.ix-preloader-skip {
+  position: absolute;
+  bottom: max(1.25rem, env(safe-area-inset-bottom));
+  right: max(1.25rem, env(safe-area-inset-right));
+  z-index: 3;
+  padding: 0.48rem 0.9rem;
+  border-radius: 999px;
+  border: 1px solid rgba(216, 243, 220, 0.25);
+  background: rgba(14, 43, 34, 0.65);
+  color: #d8f3dc;
+  font-size: 0.78rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition:
+    background-color 0.2s ease,
+    border-color 0.2s ease;
+}
+
+.ix-preloader-skip:hover {
+  background: rgba(216, 243, 220, 0.14);
+  border-color: rgba(216, 243, 220, 0.5);
+}
+
+.ix-preloader-skip:focus-visible {
+  outline: 2px solid #d8f3dc;
+  outline-offset: 3px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ix-preloader {
+    clip-path: none;
+    transition: opacity 0.25s ease;
+  }
+  .ix-preloader[data-exiting='true'] {
+    clip-path: none;
+    opacity: 0;
+  }
+  .ix-chain-step[data-active='true'] .ix-chain-dot {
+    transform: none;
+  }
+}
+
+/* Keyframes */
+@keyframes ix-draw {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes ix-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.4);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes ix-scale-in {
+  from {
+    opacity: 0;
+    transform: scale(0.86);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes ix-rise {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes ix-orbit {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes ix-orbit-rev {
+  from {
+    transform: rotate(360deg);
+  }
+  to {
+    transform: rotate(0deg);
+  }
+}
+
+@keyframes ix-breathe {
+  0%,
+  100% {
+    transform: scale(1);
+    opacity: 0.24;
+  }
+  50% {
+    transform: scale(1.04);
+    opacity: 0.4;
+  }
+}

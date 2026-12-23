@@ -1,220 +1,759 @@
+/* IndiaX Live Workspace Design System
+ * Palette: Canopy Deep (#11372b), Leaf Primary (#1b4d3e), Sprout (#eaf5ec),
+ * Linen Canvas (#f6f4ee), Surface (#ffffff), Sandstone Border (#e2e0d7),
+ * Umber Ink (#1e2a24), Muted Sage (#516259).
+ */
+
 .ix-shell {
-  min-height: 100vh;
-  background: #faf8f3;
-  color: #183e32;
+  min-height: 100dvh;
+  background: #f6f4ee;
+  color: #1e2a24;
   font-size: 15px;
+  line-height: 1.5;
   overflow-wrap: anywhere;
 }
+
+/* ── Sticky Brand Topbar ──────────────────────────────────────────────────── */
 .ix-head {
-  background: #113e33;
-  color: white;
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  background: #11372b;
+  color: #ffffff;
+  border-bottom: 1px solid rgba(216, 243, 220, 0.14);
 }
+
 .ix-head > div,
 .ix-tabs,
 .ix-work {
-  max-width: 72rem;
-  margin: auto;
-  padding: 1.25rem;
+  max-width: 76rem;
+  margin-inline: auto;
+  padding-inline: 1.25rem;
 }
-.ix-head > div,
-.ix-tabs,
-.ix-head button,
-.ix-line,
-.ix-work summary {
+
+.ix-head > div {
+  min-height: 62px;
   display: flex;
   align-items: center;
-  gap: 0.8rem;
+  gap: 0.75rem;
+  padding-block: 0.65rem;
 }
+
+.ix-brand-mark {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
+  color: #ffffff;
+}
+
+.ix-brand-icon {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  display: grid;
+  place-items: center;
+  background: rgba(216, 243, 220, 0.14);
+  border: 1px solid rgba(216, 243, 220, 0.28);
+  color: #d8f3dc;
+  flex-shrink: 0;
+}
+
 .ix-head b {
-  font-size: 1.25rem;
-  letter-spacing: -0.04em;
-}
-.ix-head span {
-  margin-right: auto;
-  font-size: 0.85rem;
-  color: #d1e9dc;
-}
-.ix-head button {
-  padding: 0.5rem;
-  background: #ffffff14;
-  border-radius: 0.55rem;
-  gap: 0.35rem;
-}
-.ix-tabs {
-  padding-block: 0;
-  border-bottom: 1px solid #dfded6;
-  font-size: 0.86rem;
-  gap: 1.2rem;
-}
-.ix-tabs button {
-  padding: 1rem 0;
-  border-bottom: 3px solid transparent;
-}
-.ix-tabs button[aria-pressed='true'] {
-  border-color: #226847;
+  font-size: 1.15rem;
   font-weight: 700;
+  letter-spacing: -0.025em;
 }
+
+.ix-role-pill {
+  margin-right: auto;
+  font-size: 0.78rem;
+  font-weight: 500;
+  color: #d8f3dc;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(216, 243, 220, 0.18);
+  padding: 0.22rem 0.65rem;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+
+.ix-head button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-height: 36px;
+  padding: 0.42rem 0.72rem;
+  background: rgba(255, 255, 255, 0.09);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 9px;
+  color: #f4f7f2;
+  font-size: 0.82rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.18s ease, border-color 0.18s ease;
+}
+
+.ix-head button:hover {
+  background: rgba(255, 255, 255, 0.16);
+  border-color: rgba(216, 243, 220, 0.38);
+}
+
+.ix-head button:focus-visible {
+  outline: 2px solid #d8f3dc;
+  outline-offset: 2px;
+}
+
+.ix-bell-count {
+  font-family: 'JetBrains Mono', ui-monospace, monospace;
+  font-variant-numeric: tabular-nums;
+  font-size: 0.74rem;
+  background: #d8f3dc;
+  color: #11372b;
+  padding: 0.08rem 0.42rem;
+  border-radius: 999px;
+  line-height: 1.3;
+}
+
+/* ── Navigation Tabs ──────────────────────────────────────────────────────── */
+.ix-tabs-bar {
+  background: #ffffff;
+  border-bottom: 1px solid #e2e0d7;
+}
+
+.ix-tabs {
+  display: flex;
+  align-items: center;
+  gap: 1.4rem;
+  padding-block: 0;
+  font-size: 0.88rem;
+}
+
+.ix-tabs button {
+  padding: 0.9rem 0;
+  color: #516259;
+  font-weight: 500;
+  border-bottom: 2.5px solid transparent;
+  cursor: pointer;
+  transition: color 0.16s ease, border-color 0.16s ease;
+  white-space: nowrap;
+}
+
+.ix-tabs button:hover {
+  color: #11372b;
+}
+
+.ix-tabs button[aria-pressed='true'] {
+  color: #11372b;
+  border-color: #1b4d3e;
+  font-weight: 650;
+}
+
 .ix-tabs span {
   margin-left: auto;
+  color: #516259;
+  font-size: 0.82rem;
+  font-weight: 500;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  max-width: 30%;
+  max-width: 32%;
 }
-.ix-work fieldset,
+
+/* ── Main Workspace Container ─────────────────────────────────────────────── */
 .ix-work {
+  padding-block: 1.6rem 2.5rem;
   min-width: 0;
 }
+
+.ix-work fieldset {
+  min-width: 0;
+}
+
 .ix-work h1 {
-  font-size: clamp(1.6rem, 4vw, 2rem);
-  font-weight: 650;
-  letter-spacing: -0.04em;
+  font-size: clamp(1.55rem, 3.2vw, 2.05rem);
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  color: #11372b;
+  line-height: 1.15;
 }
+
+.ix-work h2 {
+  font-size: 1.18rem;
+  font-weight: 650;
+  letter-spacing: -0.02em;
+  color: #1e2a24;
+}
+
 .ix-work h3 {
-  font-size: 1.12rem;
+  font-size: 1.05rem;
   font-weight: 650;
+  letter-spacing: -0.015em;
+  color: #1e2a24;
 }
-.ix-card {
-  padding: 1.35rem;
-  background: #fff;
-  border: 1px solid #dedfd7;
-  border-radius: 1rem;
-  margin: 1rem auto;
-  box-shadow: 0 3px 10px #40321905;
-}
+
 .ix-work p {
   font-size: 0.9rem;
-  color: #526159;
-  margin: 0.5rem 0;
+  color: #516259;
+  margin: 0.45rem 0;
 }
+
 .ix-work a {
-  color: #226847;
+  color: #1b4d3e;
   text-decoration: underline;
+  text-underline-offset: 3px;
 }
+
+/* ── Single-Elevation Cards ───────────────────────────────────────────────── */
+.ix-card {
+  padding: 1.35rem;
+  background: #ffffff;
+  border: 1px solid #e2e0d7;
+  border-radius: 14px;
+  margin: 1rem auto;
+}
+
+.ix-card-subtle {
+  background: #fbfaf7;
+}
+
+/* ── KPI Strip ────────────────────────────────────────────────────────────── */
+.ix-stats {
+  background: #144032;
+  color: #d8f3dc;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 1.1rem;
+  padding: 1.35rem 1.5rem;
+  border-radius: 14px;
+  font-size: 0.84rem;
+  margin: 1.1rem auto;
+  border: 1px solid #1e5443;
+}
+
+.ix-stats b {
+  display: block;
+  font-size: 1.95rem;
+  font-weight: 700;
+  line-height: 1.15;
+  color: #ffffff;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.025em;
+  margin-bottom: 0.15rem;
+}
+
+/* ── Forms & Inputs ───────────────────────────────────────────────────────── */
 .ix-work form {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 185px), 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr));
   align-items: end;
-  gap: 1rem;
+  gap: 0.95rem;
   margin-top: 1rem;
 }
+
 .ix-work label {
   display: block;
   font-weight: 600;
-  font-size: 0.82rem;
+  font-size: 0.81rem;
+  color: #2f4038;
   min-width: 0;
   max-width: 100%;
 }
+
 .ix-work :is(input, select) {
   width: 100%;
   min-width: 0;
   max-width: 100%;
-  background: white;
-  border: 1px solid #ced4cd;
-  border-radius: 0.6rem;
+  background: #ffffff;
+  border: 1px solid #cfd3c9;
+  border-radius: 9px;
   display: block;
-  padding: 0.6rem;
-  margin-top: 0.35rem;
-  font-size: 1rem;
+  padding: 0.55rem 0.72rem;
+  margin-top: 0.32rem;
+  font-size: 0.95rem;
   font-weight: 400;
-  height: 44px;
+  height: 43px;
+  color: #1e2a24;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
 }
+
+.ix-work :is(input, select):focus {
+  outline: none;
+  border-color: #1b4d3e;
+  box-shadow: 0 0 0 3px rgba(27, 77, 62, 0.14);
+}
+
 .ix-work button {
   min-height: 42px;
 }
+
+/* ── Native Disclosure / Accordion ────────────────────────────────────────── */
+.ix-work details {
+  margin-top: 0.95rem;
+  border-top: 1px solid #ecebe3;
+  padding-top: 0.85rem;
+}
+
+.ix-work details.ix-card {
+  border-top: 1px solid #e2e0d7;
+  padding-top: 1.25rem;
+}
+
 .ix-work summary {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
   cursor: pointer;
   font-weight: 650;
+  font-size: 0.94rem;
+  color: #183a2e;
+  list-style: none;
+  padding-block: 0.15rem;
 }
-.ix-work summary:after {
+
+.ix-work summary::-webkit-details-marker {
+  display: none;
+}
+
+.ix-work summary::after {
   content: '+';
   margin-left: auto;
-}
-.ix-work details[open] > summary:after,
-details.ix-work[open] > summary:after {
-  content: '−';
-}
-.ix-work details {
-  margin-top: 1rem;
-}
-.ix-stats {
-  background: #205745;
-  color: #e6f4ed;
+  font-family: 'JetBrains Mono', ui-monospace, monospace;
+  font-size: 1rem;
+  width: 26px;
+  height: 26px;
+  border-radius: 7px;
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
-  gap: 1.25rem;
-  padding: 1.5rem;
-  border-radius: 1rem;
-  font-size: 0.88rem;
-  margin: 1rem auto;
+  place-items: center;
+  background: #f0efe8;
+  color: #1b4d3e;
 }
-.ix-stats b {
-  display: block;
-  font-size: 2rem;
-  color: white;
+
+.ix-work details[open] > summary::after {
+  content: '−';
+  background: #e4f2e8;
 }
+
+/* ── Rows & Status Chips ──────────────────────────────────────────────────── */
 .ix-line {
+  display: flex;
+  align-items: center;
   justify-content: space-between;
   flex-wrap: wrap;
+  gap: 0.8rem;
   min-width: 0;
 }
+
 .ix-line > input,
 .ix-line > form {
-  width: min(100%, 25rem);
+  width: min(100%, 24rem);
   margin: 0;
 }
+
 .ix-line + .ix-line {
-  border-top: 1px solid #eceee7;
-  padding-top: 1rem;
-  margin-top: 1rem;
+  border-top: 1px solid #ecebe3;
+  padding-top: 0.95rem;
+  margin-top: 0.95rem;
 }
+
 .ix-chip {
-  font-size: 0.75rem;
-  border-radius: 1rem;
-  padding: 0.35rem 0.8rem;
-  background: #e7f1e9;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-size: 0.74rem;
+  font-weight: 650;
+  border-radius: 999px;
+  padding: 0.28rem 0.75rem;
+  background: #e7f4ec;
+  color: #165236;
+  border: 1px solid #c3e2cf;
+  white-space: nowrap;
 }
+
+.ix-chip[data-tone='warn'] {
+  background: #fef3c7;
+  color: #92400e;
+  border-color: #fde68a;
+}
+
+.ix-chip[data-tone='danger'] {
+  background: #fdeceb;
+  color: #9f1b13;
+  border-color: #f8c6c2;
+}
+
+.ix-chip[data-tone='info'] {
+  background: #e6f0fa;
+  color: #194b7d;
+  border-color: #bfd7ef;
+}
+
+.ix-mono-pill {
+  font-family: 'JetBrains Mono', ui-monospace, monospace;
+  font-variant-numeric: tabular-nums;
+  font-size: 0.75rem;
+  font-weight: 600;
+  padding: 0.24rem 0.65rem;
+  border-radius: 999px;
+  background: #f0efe8;
+  color: #2f4038;
+}
+
+/* ── Lab Result Rows ──────────────────────────────────────────────────────── */
 .ix-result {
-  background: #f6f7f3;
-  padding: 1rem;
-  border-radius: 0.75rem;
+  background: #f7f6f0;
+  border: 1px solid #e6e4da;
+  padding: 0.95rem 1.05rem;
+  border-radius: 10px;
   margin: 0.75rem 0;
 }
+
+.ix-result-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.ix-result b {
+  font-size: 0.94rem;
+  color: #1e2a24;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ── Feedback & Error Banners ─────────────────────────────────────────────── */
 .ix-error,
 .ix-feedback {
-  display: block;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.75rem;
   position: sticky;
-  top: 0;
-  z-index: 2;
-  padding: 0.75rem 1rem;
-  background: #def1e3;
-  text-align: center;
+  top: 62px;
+  z-index: 25;
+  padding: 0.7rem 1rem;
+  background: #e4f3e8;
+  color: #14492f;
+  border-bottom: 1px solid #b8dfC4;
+  font-size: 0.88rem;
+  font-weight: 500;
   width: 100%;
 }
+
 .ix-error {
-  background: #ffebde;
-  color: #862c0b;
+  background: #fdeceb;
+  color: #8f1c14;
+  border-bottom-color: #f6c4c0;
 }
+
+/* ── Live Analytics Card ──────────────────────────────────────────────────── */
+.ix-analytics-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 0.9rem;
+}
+
+.ix-analytics-head p {
+  margin: 0.2rem 0 0;
+  font-size: 0.83rem;
+}
+
+.ix-analytics-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr);
+  gap: 1.25rem;
+  align-items: center;
+}
+
+.ix-chart-box {
+  min-width: 0;
+  width: 100%;
+}
+
+.ix-legend-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.5rem;
+}
+
+.ix-legend-item {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  padding: 0.42rem 0.65rem;
+  border-radius: 8px;
+  background: #f8f7f2;
+  font-size: 0.84rem;
+}
+
+.ix-legend-swatch {
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+  flex-shrink: 0;
+}
+
+.ix-legend-name {
+  color: #2f4038;
+  font-weight: 500;
+  margin-right: auto;
+}
+
+.ix-legend-val {
+  font-family: 'JetBrains Mono', ui-monospace, monospace;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  color: #11372b;
+}
+
+.ix-legend-val small {
+  color: #516259;
+  font-weight: 400;
+}
+
+.ix-muted-empty {
+  font-size: 0.88rem;
+  color: #617168;
+  padding: 0.75rem 0;
+}
+
+/* ── Traceability Timeline Rail ───────────────────────────────────────────── */
+.ix-trace-rail {
+  list-style: none;
+  margin: 0.95rem 0 0.8rem;
+  padding: 0.85rem 0.75rem;
+  background: #f9f8f3;
+  border: 1px solid #e6e4da;
+  border-radius: 12px;
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 0.35rem;
+  position: relative;
+}
+
+.ix-trace-node {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 0.25rem;
+  position: relative;
+}
+
+.ix-trace-dot {
+  width: 28px;
+  height: 28px;
+  border-radius: 999px;
+  display: grid;
+  place-items: center;
+  background: #f0efe8;
+  color: #6c7a72;
+  border: 1px solid #d5d7ce;
+}
+
+.ix-trace-node[data-state='done'] .ix-trace-dot {
+  background: #1b4d3e;
+  border-color: #1b4d3e;
+  color: #d8f3dc;
+}
+
+.ix-trace-node[data-state='active'] .ix-trace-dot {
+  background: #e6f0fa;
+  border-color: #9dc2e6;
+  color: #194b7d;
+}
+
+.ix-trace-node[data-state='warn'] .ix-trace-dot {
+  background: #fef3c7;
+  border-color: #f5c969;
+  color: #92400e;
+}
+
+.ix-trace-label {
+  font-size: 0.74rem;
+  font-weight: 650;
+  color: #1e2a24;
+  line-height: 1.2;
+}
+
+.ix-trace-note {
+  font-size: 0.69rem;
+  color: #516259;
+  line-height: 1.2;
+  word-break: break-word;
+}
+
+/* ── Intelligence Suite Sub-tabs ──────────────────────────────────────────── */
+.ix-intel-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+  margin-top: 0.85rem;
+  padding-bottom: 0.65rem;
+  border-bottom: 1px solid #ecebe3;
+}
+
+.ix-intel-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.44rem 0.82rem;
+  border-radius: 999px;
+  font-size: 0.81rem;
+  font-weight: 600;
+  background: #f3f2ec;
+  color: #36473f;
+  border: 1px solid transparent;
+  cursor: pointer;
+  min-height: 34px !important;
+  transition: background-color 0.16s ease, color 0.16s ease;
+}
+
+.ix-intel-tab:hover {
+  background: #e6eee8;
+  color: #11372b;
+}
+
+.ix-intel-tab[aria-pressed='true'] {
+  background: #1b4d3e;
+  color: #ffffff;
+}
+
+.ix-intel-output {
+  margin-top: 1rem;
+  padding: 1rem 1.1rem;
+  border-radius: 12px;
+  background: #f4f8f5;
+  border: 1px solid #c9e2d2;
+  font-size: 0.88rem;
+  color: #183a2e;
+}
+
+.ix-intel-output[data-risk='HIGH'] {
+  background: #fdeceb;
+  border-color: #f3c1bd;
+  color: #7d1912;
+}
+
+.ix-intel-output[data-risk='MEDIUM'] {
+  background: #fef6e4;
+  border-color: #f5d896;
+  color: #803c0a;
+}
+
+.ix-intel-output-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-bottom: 0.35rem;
+}
+
+/* ── Public QR Passport ───────────────────────────────────────────────────── */
+.ix-passport-shell {
+  min-height: 100dvh;
+  background: #f6f4ee;
+  padding: 2rem 1rem 3rem;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.ix-passport-card {
+  width: min(100%, 34rem);
+  background: #ffffff;
+  border: 1px solid #e2e0d7;
+  border-radius: 18px;
+  overflow: hidden;
+}
+
+.ix-passport-head {
+  background: #11372b;
+  color: #ffffff;
+  padding: 1.4rem 1.5rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.ix-passport-body {
+  padding: 1.45rem 1.5rem;
+  display: grid;
+  gap: 1rem;
+}
+
+.ix-passport-meta {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.75rem;
+}
+
+.ix-passport-cell {
+  background: #f8f7f2;
+  border: 1px solid #e8e6dc;
+  border-radius: 10px;
+  padding: 0.72rem 0.85rem;
+}
+
+.ix-passport-cell span {
+  display: block;
+  font-size: 0.75rem;
+  color: #516259;
+  margin-bottom: 0.15rem;
+}
+
+.ix-passport-cell strong {
+  font-size: 0.96rem;
+  color: #11372b;
+}
+
+/* ── Responsive Adjustments ───────────────────────────────────────────────── */
+@media (max-width: 780px) {
+  .ix-analytics-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
 @media (max-width: 600px) {
   .ix-tabs span {
     display: none;
   }
   .ix-head > div {
-    gap: 0.5rem;
-    padding: 0.85rem;
+    gap: 0.45rem;
+    padding-inline: 0.85rem;
   }
-  .ix-head span {
-    font-size: 0.75rem;
+  .ix-role-pill {
+    font-size: 0.72rem;
+    padding: 0.18rem 0.5rem;
   }
   .ix-tabs {
-    justify-content: space-between;
-    gap: 0.4rem;
+    padding-inline: 0.85rem;
+    gap: 1rem;
+    overflow-x: auto;
+  }
+  .ix-work {
+    padding-inline: 0.9rem;
+    padding-top: 1.15rem;
   }
   .ix-card {
-    padding: 1rem;
+    padding: 1.05rem;
   }
   .ix-stats {
-    padding: 1rem;
-    gap: 0.7rem;
+    padding: 1.1rem;
+    gap: 0.8rem;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .ix-trace-rail {
+    grid-template-columns: repeat(5, minmax(56px, 1fr));
+    overflow-x: auto;
+    padding-inline: 0.5rem;
+  }
+  .ix-passport-meta {
+    grid-template-columns: 1fr;
   }
 }

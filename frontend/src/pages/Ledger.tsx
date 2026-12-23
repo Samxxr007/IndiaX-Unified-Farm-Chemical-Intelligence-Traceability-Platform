@@ -1,10 +1,12 @@
 import { Estimate } from './Workspace';
 import { useEffect, useState } from 'react';
 import { QRCodeSVG } from 'qrcode.react';
-import { RefreshCw } from 'lucide-react';
+import { RefreshCw, Sprout, ShieldCheck } from 'lucide-react';
 import { apiClient } from '../api/client';
 import { useApp } from '../context/AppContext';
 import { Button } from '../components/ui/Button';
+import { LiveAnalytics, ChartDatum } from '../components/workspace/LiveAnalytics';
+import { TraceabilityTimeline } from '../components/workspace/TraceabilityTimeline';
 
 type Product = {
   id: string;
@@ -62,16 +64,13 @@ const actions = {
   batch: 'Record harvest',
 };
 type Kind = keyof typeof actions;
-const style =
-  'block w-full min-w-0 rounded-lg border border-stone-300 bg-white p-2.5 mt-1 text-sm text-stone-900';
-const panel = 'rounded-2xl bg-white border border-stone-200 p-5 shadow-sm';
+
 function input(name: string, label: string, type = 'text') {
   return (
     <label>
       {label}
       <input
         required
-        className={style}
         {...{ name, type }}
         maxLength={100}
         min={
@@ -94,6 +93,7 @@ function input(name: string, label: string, type = 'text') {
     </label>
   );
 }
+
 function choose(
   name: string,
   label: string,
@@ -102,7 +102,7 @@ function choose(
   return (
     <label>
       {label}
-      <select required name={name} className={style} defaultValue="">
+      <select required name={name} defaultValue="">
         <option value="" disabled>
           Select…
         </option>
@@ -121,6 +121,7 @@ function choose(
     </label>
   );
 }
+
 function fields(kind: Kind, f?: Farm) {
   if (kind === 'farm')
     return (
@@ -159,8 +160,8 @@ function fields(kind: Kind, f?: Farm) {
     );
   const target =
     kind === 'treatment'
-      ? choose('unitId', 'Herd or flock', f.livestockUnits)
-      : choose('fieldId', 'Field', f.fields);
+      ? choose('unitId', 'Herd or flock', f!.livestockUnits)
+      : choose('fieldId', 'Field', f!.fields);
   return (
     <>
       {target}
@@ -217,8 +218,8 @@ function fields(kind: Kind, f?: Farm) {
             'Prescribed withdrawal (days)',
             'number',
           )}
-          <p>
-            Record one administration per entry. Check withdrawal instructions
+          <p style={{ gridColumn: '1 / -1', margin: 0 }}>
+            Record one administration per entry. Confirm withdrawal instructions
             with your veterinarian.
           </p>
         </>
@@ -226,47 +227,55 @@ function fields(kind: Kind, f?: Farm) {
     </>
   );
 }
+
 function events(f: Farm) {
   return [
     ...f.fields.flatMap((field) => [
       ...field.applications.map((a) => ({
         date: a.applicationDate,
+        kind: 'Application',
         title: a.chemical.tradeName,
         detail: [
           field.name,
           a.chemical.activeIngredient,
-          a.applicationMethod,
+          a.applicationMethod.replace(/_/g, ' '),
           a.quantity + ' ' + a.quantityUnit,
         ].join(' · '),
         code: '',
+        status: '',
       })),
       ...field.harvestBatches.map((b) => ({
         date: b.harvestDate,
+        kind: 'Harvest',
         title: 'Harvest · ' + field.name,
-        detail: b.quantity + ' kg · ' + b.status,
+        detail: b.quantity + ' ' + b.quantityUnit,
         code: b.batchCode,
+        status: b.status,
       })),
     ]),
     ...f.livestockUnits.flatMap((u) =>
       u.treatments.map((t) => ({
         date: t.startDate,
+        kind: 'Treatment',
         title: t.chemical.tradeName,
         detail: [
           u.name,
           t.chemical.activeIngredient,
           t.diagnosis,
-          t.route,
+          t.route.replace(/_/g, ' '),
           t.dose + ' ' + t.doseUnit,
           t.withdrawalPeriodDays + ' days withdrawal',
         ].join(' · '),
         code: '',
+        status: '',
       })),
     ),
   ].sort((a, b) => b.date.localeCompare(a.date));
 }
+
 export function Ledger() {
   const { user } = useApp();
-  const vet = user.role === 'VETERINARIAN';
+  const vet = user?.role === 'VETERINARIAN';
   const [farms, setFarms] = useState<Farm[]>([]);
   const [id, setId] = useState('');
   const [kind, setKind] = useState<Kind | null>(null);
@@ -275,20 +284,23 @@ export function Ledger() {
   const [query, setQuery] = useState('');
   const [saved, setSaved] = useState(false);
   const farm = farms.find((f) => f.id === id) ?? farms[0];
+
   async function refresh() {
     setBusy(true);
     setError('');
     try {
       setFarms(await apiClient.get<Farm[]>('/ledger'));
-    } catch (e) {
+    } catch (e: any) {
       setError('Could not refresh records. ' + e.message);
     } finally {
       setBusy(false);
     }
   }
+
   useEffect(() => {
     void refresh();
   }, []);
+
   async function submit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     if (busy) return;
@@ -307,25 +319,76 @@ export function Ledger() {
       setKind(null);
       setQuery('');
       await refresh();
-    } catch (e) {
+    } catch (e: any) {
       setError(e.message);
       setBusy(false);
     }
   }
+
   const rows = farm ? events(farm) : [];
+  const totalApplications = farm
+    ? farm.fields.reduce((n, f) => n + f.applications.length, 0)
+    : 0;
+  const totalTreatments = farm
+    ? farm.livestockUnits.reduce((n, u) => n + u.treatments.length, 0)
+    : 0;
+  const totalBatches = farm
+    ? farm.fields.reduce((n, f) => n + f.harvestBatches.length, 0)
+    : 0;
+
+  const activityChartData: ChartDatum[] = [
+    { name: 'Applications', value: totalApplications, color: '#1b4d3e' },
+    { name: 'Treatments', value: totalTreatments, color: '#1d70b8' },
+    { name: 'Harvests', value: totalBatches, color: '#2b9348' },
+  ];
+
+  const applications = farm
+    ? farm.fields.flatMap((f) =>
+        f.applications.map((a) => ({
+          id: a.id,
+          unit: a.quantityUnit,
+          label: [
+            f.name,
+            a.chemical.tradeName,
+            a.applicationDate.slice(0, 10),
+            a.quantity + ' ' + a.quantityUnit,
+          ].join(' · '),
+        })),
+      )
+    : [];
+
+  const treatments = farm
+    ? farm.livestockUnits.flatMap((u) =>
+        u.treatments.map((t) => ({
+          id: t.id,
+          label: [
+            u.name,
+            t.chemical.tradeName,
+            t.startDate.slice(0, 10),
+            t.dose + ' ' + t.doseUnit,
+          ].join(' · '),
+        })),
+      )
+    : [];
+
+  const farmFields = farm
+    ? farm.fields.map((f) => ({
+        id: f.id,
+        label: `${f.name} · ${f.cropCycles[0]?.crop.name || 'No crop'}`,
+      }))
+    : [];
+
   return (
-    <div className="min-h-screen bg-[#faf8f3] text-[#183e32]">
-      <main className="mx-auto max-w-6xl p-5 py-8 space-y-5">
-        <div className="flex flex-wrap gap-3 items-center">
-          <h1 className="text-3xl font-semibold mr-auto">
-            {vet ? 'Herd treatments' : 'Farm ledger'}
-          </h1>
+    <main className="ix-work">
+      <div className="ix-line" style={{ marginBottom: '0.6rem' }}>
+        <h1>{vet ? 'Herd treatments' : 'Farm ledger'}</h1>
+        <div className="flex flex-wrap gap-2 items-center">
           {farm && (
             <select
               aria-label="Active farm"
-              className={style + ' !w-auto max-w-full'}
               value={farm.id}
               disabled={busy}
+              style={{ width: 'auto', minWidth: '180px', marginTop: 0 }}
               onChange={(e) => {
                 setId(e.target.value);
                 setKind(null);
@@ -349,129 +412,148 @@ export function Ledger() {
               refresh();
             }}
           >
-            <RefreshCw size={16} className={busy ? 'animate-spin' : ''} />{' '}
+            <RefreshCw size={15} className={busy ? 'animate-spin' : ''} />{' '}
             Refresh
           </Button>
         </div>
-        {saved && <p role="status">Record saved.</p>}
-        {error && (
-          <p className="text-red-700" role="alert">
-            {error}
-          </p>
-        )}
-        {!farm && !busy && !error && (
+      </div>
+
+      {saved && (
+        <div className="ix-card" role="status" style={{ background: '#e7f4ec', borderColor: '#b8dfc4' }}>
+          <strong style={{ color: '#14492f' }}>Record saved to PostgreSQL.</strong>
+        </div>
+      )}
+      {error && (
+        <div className="ix-card" role="alert" style={{ background: '#fdeceb', borderColor: '#f6c4c0' }}>
+          <strong style={{ color: '#8f1c14' }}>{error}</strong>
+        </div>
+      )}
+      {!farm && !busy && !error && (
+        <section className="ix-card">
           <p>
             {vet
-              ? 'No assigned farms. Ask the farmer to grant access to your account email.'
+              ? 'No assigned farms yet. Ask the farmer to grant access to your account email.'
               : 'Add your first farm to start recording field applications, livestock treatments and harvests.'}
           </p>
-        )}
-        {farm && (
-          <section className="bg-[#205745] rounded-2xl text-white p-6">
-            <p>
-              {farm.district}, {farm.state} · {farm.totalAreaHectares} ha
-            </p>
-            <div className="grid grid-cols-3 gap-3 mt-5">
-              {[
-                vet
-                  ? [
-                      farm.livestockUnits.reduce((n, u) => n + u.headcount, 0),
-                      'Animals',
-                    ]
-                  : [farm.fields.length, 'Fields'],
-                [farm.livestockUnits.length, 'Herds & flocks'],
-                [rows.length, 'Records'],
-              ].map(([v, l]) => (
-                <div key={l}>
-                  <strong className="text-3xl block">{v}</strong>
-                  {l}
-                </div>
-              ))}
-            </div>
-          </section>
-        )}
-        <div className="flex gap-2 flex-wrap">
-          {(Object.keys(actions) as Kind[]).map((k) => {
-            if (
-              (vet && k !== 'treatment') ||
-              (k !== 'farm' && !farm) ||
-              (k === 'treatment' && !farm.livestockUnits.length) ||
-              (['application', 'batch'].includes(k) && !farm.fields.length)
-            )
-              return null;
-            return (
-              <Button
-                key={k}
-                disabled={busy}
-                variant={kind === k || !farm ? 'primary' : 'outline'}
-                onClick={() => {
-                  setSaved(false);
-                  setError('');
-                  setKind(k);
-                }}
-              >
-                {actions[k]}
-              </Button>
-            );
-          })}
-        </div>
-        {farm && !vet && (
-          <Estimate
-            key={farm.id}
-            applications={farm.fields.flatMap((f) =>
-              f.applications.map((a) => ({
-                id: a.id,
-                unit: a.quantityUnit,
-                label: [
-                  f.name,
-                  a.chemical.tradeName,
-                  a.applicationDate.slice(0, 10),
-                  a.quantity + ' ' + a.quantityUnit,
-                ].join(' · '),
-              })),
-            )}
-          />
-        )}
-        {kind && (
-          <form key={kind} className={panel} onSubmit={submit}>
-            <h2 className="text-xl font-semibold">{actions[kind]}</h2>
-            <fieldset
-              disabled={busy}
-              className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4 my-5 text-sm"
-            >
-              {fields(kind, farm)}
-            </fieldset>
-            <Button disabled={busy} type="submit">
-              Save record
-            </Button>{' '}
+        </section>
+      )}
+
+      {farm && (
+        <section className="ix-stats">
+          <div>
+            <b>
+              {vet
+                ? farm.livestockUnits.reduce((n, u) => n + u.headcount, 0)
+                : farm.fields.length}
+            </b>
+            {vet ? 'Animals' : 'Fields'}
+          </div>
+          <div>
+            <b>{farm.livestockUnits.length}</b>
+            Herds &amp; flocks
+          </div>
+          <div>
+            <b>{totalBatches}</b>
+            Harvest batches
+          </div>
+          <div>
+            <b>{rows.length}</b>
+            Total records
+          </div>
+        </section>
+      )}
+
+      <div className="flex gap-2 flex-wrap" style={{ marginBlock: '0.85rem' }}>
+        {(Object.keys(actions) as Kind[]).map((k) => {
+          if (
+            (vet && k !== 'treatment') ||
+            (k !== 'farm' && !farm) ||
+            (k === 'treatment' && !farm?.livestockUnits.length) ||
+            (['application', 'batch'].includes(k) && !farm?.fields.length)
+          )
+            return null;
+          return (
             <Button
-              type="button"
+              key={k}
               disabled={busy}
-              variant="ghost"
+              variant={kind === k || !farm ? 'primary' : 'outline'}
               onClick={() => {
-                setKind(null);
+                setSaved(false);
                 setError('');
+                setKind(k);
               }}
             >
-              Cancel
+              {actions[k]}
             </Button>
+          );
+        })}
+      </div>
+
+      {kind && (
+        <section className="ix-card">
+          <h2 style={{ marginBottom: '0.35rem' }}>{actions[kind]}</h2>
+          <form key={kind} onSubmit={submit}>
+            {fields(kind, farm)}
+            <div style={{ display: 'flex', gap: '0.6rem', gridColumn: '1 / -1', marginTop: '0.35rem' }}>
+              <Button disabled={busy} type="submit">
+                Save record
+              </Button>
+              <Button
+                type="button"
+                disabled={busy}
+                variant="outline"
+                onClick={() => {
+                  setKind(null);
+                  setError('');
+                }}
+              >
+                Cancel
+              </Button>
+            </div>
           </form>
-        )}
-        {farm && (
-          <div className="grid md:grid-cols-[1fr_2fr] gap-5 items-start break-words">
-            <aside className={panel + ' min-w-0 space-y-3'}>
-              <h2 className="font-semibold text-lg">
+        </section>
+      )}
+
+      {farm && (
+        <>
+          <LiveAnalytics
+            title="Operational record mix"
+            subtitle={`${farm.name} · ${farm.district}, ${farm.state} · ${farm.totalAreaHectares} ha`}
+            data={activityChartData}
+            emptyText="Log your first application, treatment, or harvest batch to see activity breakdown."
+          />
+
+          <Estimate
+            key={farm.id}
+            applications={applications}
+            treatments={treatments}
+            farmFields={farmFields}
+            isVet={vet}
+          />
+
+          <div
+            className="grid md:grid-cols-[1fr_2fr] gap-4 items-start"
+            style={{ marginTop: '1rem' }}
+          >
+            <aside className="ix-card" style={{ margin: 0 }}>
+              <h2 style={{ marginBottom: '0.75rem' }}>
                 {vet ? 'Herds & flocks' : 'Fields & livestock'}
               </h2>
               {farm.fields.map((f) => (
-                <p key={f.id}>
-                  {f.name} · {f.cropCycles[0]?.crop.name} · {f.areaHectares} ha
-                </p>
+                <div key={f.id} className="ix-result" style={{ marginBlock: '0.5rem' }}>
+                  <b>{f.name}</b>
+                  <p style={{ margin: '0.15rem 0 0' }}>
+                    {f.cropCycles[0]?.crop.name} · {f.areaHectares} ha
+                  </p>
+                </div>
               ))}
               {farm.livestockUnits.map((u) => (
-                <p key={u.id}>
-                  {u.name} · {u.species} × {u.headcount}
-                </p>
+                <div key={u.id} className="ix-result" style={{ marginBlock: '0.5rem' }}>
+                  <b>{u.name}</b>
+                  <p style={{ margin: '0.15rem 0 0' }}>
+                    {u.species.replace(/_/g, ' ')} × {u.headcount}
+                  </p>
+                </div>
               ))}
               {!farm.fields.length && !farm.livestockUnits.length && (
                 <p>
@@ -481,15 +563,19 @@ export function Ledger() {
                 </p>
               )}
             </aside>
-            <section className={panel + ' min-w-0'}>
-              <h2 className="font-semibold text-lg">Record history</h2>
+
+            <section className="ix-card" style={{ margin: 0 }}>
+              <div className="ix-line" style={{ marginBottom: '0.75rem' }}>
+                <h2>Record history</h2>
+                <span className="ix-mono-pill">{rows.length}</span>
+              </div>
               <input
                 type="search"
                 aria-label="Search history"
-                placeholder="Search records"
-                className={style + ' mb-4'}
+                placeholder="Search products, fields, batches or dates"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
+                style={{ marginBottom: '0.75rem' }}
               />
               {!rows.length && <p>No records yet.</p>}
               {rows
@@ -505,29 +591,52 @@ export function Ledger() {
                     '/?verify=' +
                     encodeURIComponent(row.code);
                   return (
-                    <article key={i} className="border-t py-4">
-                      <small>{row.date.slice(0, 10)}</small>
-                      <h3 className="font-bold">{row.title}</h3>
-                      <p className="text-sm text-stone-600">{row.detail}</p>
+                    <article
+                      key={i}
+                      style={{
+                        borderTop: i === 0 ? 'none' : '1px solid #ecebe3',
+                        paddingBlock: '0.95rem',
+                      }}
+                    >
+                      <div className="ix-line">
+                        <span className="ix-chip" data-tone={row.kind === 'Treatment' ? 'info' : 'ok'}>
+                          {row.kind}
+                        </span>
+                        <small className="font-mono" style={{ color: '#516259' }}>
+                          {row.date.slice(0, 10)}
+                        </small>
+                      </div>
+                      <h3 style={{ marginTop: '0.45rem' }}>{row.title}</h3>
+                      <p style={{ margin: '0.2rem 0 0' }}>{row.detail}</p>
                       {row.code && (
-                        <a
-                          href={url}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="block underline text-sm mt-2 break-all"
-                        >
-                          <QRCodeSVG value={url} size={128} marginSize={4} />
-                          Public batch · {row.code}
-                        </a>
+                        <div style={{ marginTop: '0.75rem', display: 'flex', flexWrap: 'wrap', gap: '1rem', alignItems: 'center' }}>
+                          <div style={{ padding: '0.45rem', background: '#fff', border: '1px solid #e2e0d7', borderRadius: '10px' }}>
+                            <QRCodeSVG value={url} size={96} marginSize={2} />
+                          </div>
+                          <div>
+                            <div className="ix-chip" style={{ marginBottom: '0.35rem' }}>
+                              {(row.status || 'PENDING').replace(/_/g, ' ')}
+                            </div>
+                            <a
+                              href={url}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="block font-mono"
+                              style={{ fontSize: '0.82rem' }}
+                            >
+                              Open public passport · {row.code}
+                            </a>
+                          </div>
+                        </div>
                       )}
                     </article>
                   );
                 })}
             </section>
           </div>
-        )}
-      </main>
-    </div>
+        </>
+      )}
+    </main>
   );
 }
 
@@ -535,6 +644,7 @@ export function BatchLookup({ code }: { code: string }) {
   const { setCurrentRoute } = useApp();
   const [batch, setBatch] = useState<Batch>();
   const [error, setError] = useState('');
+
   useEffect(() => {
     if (!/^IX-[a-f0-9-]{36}$/.test(code)) {
       setError('Unknown batch code. No verification available.');
@@ -545,29 +655,92 @@ export function BatchLookup({ code }: { code: string }) {
       .then(setBatch)
       .catch((e) => setError(e.message));
   }, [code]);
+
+  const tone =
+    batch?.status === 'VERIFIED'
+      ? 'ok'
+      : batch?.status === 'REJECTED'
+        ? 'danger'
+        : batch?.status === 'HOLD'
+          ? 'warn'
+          : 'info';
+
   return (
-    <main className="mx-auto max-w-lg p-6 mt-12 space-y-4">
-      <h1 className="text-2xl font-bold">IndiaX · Batch lookup</h1>
-      {error ? (
-        <p role="alert">{error}</p>
-      ) : batch ? (
-        <article className={panel + ' space-y-3 break-words'}>
-          <h2 className="text-xl font-semibold">
-            {batch.cropCycle?.crop.name} · {batch.status}
-          </h2>
-          <p>{batch.batchCode}</p>
-          <p>
-            Harvested {batch.harvestDate.slice(0, 10)} · {batch.quantity}{' '}
-            {batch.quantityUnit}
-          </p>
-          <p>Farmer-reported record. This page does not certify food safety.</p>
-        </article>
-      ) : (
-        <p>Looking up batch…</p>
-      )}
-      <Button onClick={() => setCurrentRoute('dashboard')}>
-        Return to IndiaX
-      </Button>
-    </main>
+    <div className="ix-passport-shell">
+      <div className="ix-passport-card">
+        <header className="ix-passport-head">
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
+            <span className="ix-brand-icon" aria-hidden="true">
+              <Sprout size={18} />
+            </span>
+            <div>
+              <strong style={{ display: 'block', fontSize: '1.08rem', lineHeight: 1.15 }}>
+                IndiaX Passport
+              </strong>
+              <span style={{ fontSize: '0.78rem', color: '#cfe8da' }}>
+                Public harvest batch lookup
+              </span>
+            </div>
+          </div>
+          <ShieldCheck size={20} color="#d8f3dc" aria-hidden="true" />
+        </header>
+
+        <div className="ix-passport-body">
+          {error ? (
+            <div className="ix-intel-output" data-risk="HIGH" role="alert" style={{ marginTop: 0 }}>
+              {error}
+            </div>
+          ) : batch ? (
+            <>
+              <div className="ix-line">
+                <h1 style={{ fontSize: '1.45rem', fontWeight: 700, color: '#11372b', margin: 0 }}>
+                  {batch.cropCycle?.crop.name || 'Harvest batch'}
+                </h1>
+                <span className="ix-chip" data-tone={tone}>
+                  {batch.status.replace(/_/g, ' ')}
+                </span>
+              </div>
+
+              <div className="ix-passport-meta">
+                <div className="ix-passport-cell">
+                  <span>Harvest date</span>
+                  <strong className="font-mono">{batch.harvestDate.slice(0, 10)}</strong>
+                </div>
+                <div className="ix-passport-cell">
+                  <span>Recorded quantity</span>
+                  <strong>
+                    {batch.quantity} {batch.quantityUnit}
+                  </strong>
+                </div>
+                <div className="ix-passport-cell" style={{ gridColumn: '1 / -1' }}>
+                  <span>Batch identifier</span>
+                  <strong className="font-mono" style={{ fontSize: '0.82rem', wordBreak: 'break-all' }}>
+                    {batch.batchCode}
+                  </strong>
+                </div>
+              </div>
+
+              <TraceabilityTimeline
+                status={batch.status}
+                labCount={batch.status === 'VERIFIED' || batch.status === 'UNDER_REVIEW' ? 1 : 0}
+                batchCode={batch.batchCode}
+              />
+
+              <p style={{ fontSize: '0.82rem', color: '#516259', margin: 0 }}>
+                Public lookup excludes account details, private review notes,
+                and raw measurements. Verification applies only to recorded
+                evidence and does not independently certify food safety.
+              </p>
+            </>
+          ) : (
+            <p style={{ color: '#516259' }}>Looking up batch record…</p>
+          )}
+
+          <Button onClick={() => setCurrentRoute('dashboard')}>
+            Return to IndiaX
+          </Button>
+        </div>
+      </div>
+    </div>
   );
 }

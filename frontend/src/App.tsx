@@ -1,6 +1,7 @@
-import React from 'react';
+import React, { useCallback, useState } from 'react';
 import { useApp } from './context/AppContext';
 import { Layout } from './components/layout/Layout';
+import { BrandPreloader } from './components/ui/BrandPreloader';
 import { LandingPage } from './pages/LandingPage';
 import { LoginPage } from './pages/LoginPage';
 import { SignupPage } from './pages/SignupPage';
@@ -48,29 +49,57 @@ function getDefaultDashboard(role: string) {
 
 export const App: React.FC = () => {
   const { currentRoute, setCurrentRoute, isAuthenticated, isAuthLoading, isDemo, user } = useApp();
+  const [showPreloader, setShowPreloader] = useState(true);
+  const handlePreloaderDone = useCallback(() => setShowPreloader(false), []);
+
+  const wrapWithPreloader = (content: React.ReactNode) => (
+    <>
+      {showPreloader && (
+        <BrandPreloader minDurationMs={4600} onDone={handlePreloaderDone} />
+      )}
+      <div
+        aria-hidden={showPreloader || undefined}
+        {...(showPreloader ? ({ inert: '' } as React.HTMLAttributes<HTMLDivElement>) : {})}
+      >
+        {content}
+      </div>
+    </>
+  );
 
   // Public Consumer QR Verification Route
   if (currentRoute.startsWith('verify-')) {
-    return <BatchLookup key={currentRoute} code={currentRoute.slice(7)} />;
+    return wrapWithPreloader(<BatchLookup key={currentRoute} code={currentRoute.slice(7)} />);
   }
-  if (isAuthLoading) return <p className="p-8">Opening your workspace…</p>;
+  if (isAuthLoading) {
+    return wrapWithPreloader(
+      <div className="min-h-dvh grid place-items-center bg-[#f6f4ee] text-[#1e2a24] p-8 text-sm">
+        Opening your workspace…
+      </div>,
+    );
+  }
 
   // Public Landing Page
   if (currentRoute === 'landing') {
-    return <LandingPage />;
+    return wrapWithPreloader(<LandingPage />);
   }
 
   // Signup Page
   if (currentRoute === 'signup') {
-    return <SignupPage />;
+    return wrapWithPreloader(<SignupPage />);
   }
 
   // Login / Not authenticated
   if (currentRoute === 'login' || !isAuthenticated) {
-    return <LoginPage />;
+    return wrapWithPreloader(<LoginPage />);
   }
 
-  if (user && !isDemo) return <Workspace><Ledger /></Workspace>;
+  if (user && !isDemo) {
+    return wrapWithPreloader(
+      <Workspace>
+        <Ledger />
+      </Workspace>,
+    );
+  }
 
   const renderCurrentView = () => {
     switch (currentRoute) {
