@@ -18,7 +18,11 @@ IndiaX records crop applications, livestock treatments and harvests in PostgreSQ
 2. Run `npm run prisma:push`, then `npm run build`. To create the first administrator, run `node scripts/bootstrap-admin.mjs operator@example.org` with a new administrator address in a private terminal. Save the generated password. This command refuses to run if an admin already exists.
 3. Run `npm start`. In a second terminal, run `npm ci` and `npm run dev` from `frontend`. Open `http://localhost:5173`. The development proxy targets port 5000.
 4. New registrations start as farmers. A specialist must register without creating a farm. After identity checks, the administrator assigns the role. Farmers grant and revoke access under **Team & batches**. Changing a specialist’s role removes previous assignments.
-5. For optional estimates, install `indiax-ai-engine/requirements.txt` into an isolated Python environment. From that directory run `python generate_datasets.py`, `python train_models.py`, then `python -m uvicorn crop_service:app --port 8000`. Select a saved application under **Explore crop risk**. The random forests use synthetic data. Unsupported inputs and unavailable models produce errors. Predictions never change batch status.
+5. For optional estimates, install `indiax-ai-engine/requirements.txt` into an isolated Python environment. From that directory run `python generate_datasets.py`, `python train_models.py`, then `python -m uvicorn crop_service:app --port 8000`. Select a saved application under **Operational intelligence & advisory tools**. The random forests use synthetic data. Unsupported inputs and unavailable models produce errors. Predictions never change batch status. The PHI tool compares the application date with a user-entered label interval, the AMU tool compares recorded treatment duration with an entered reference and flags review, and One Health illustrates possible transfer pathways for records on the same farm. These tools do not establish regulatory compliance, resistance, actual contamination or food safety.
+
+### Live analytics and traceability
+
+The signed-in workspace displays charts and a timeline derived from recorded farm activity. The branded intro is skippable. Demo accounts continue to use temporary sample data.
 
 ### Evidence and limits
 
@@ -40,8 +44,8 @@ The live API exposes auth, ledger, workspace and estimate routes. Never enable `
 > **SIH 2026 — Problem Statement: Development of a Unified Farm Chemical Intelligence and Traceability Platform for Integrated Monitoring of Crop Agrochemical Usage and Livestock Antimicrobial Usage**
 
 [![Vercel](https://img.shields.io/badge/Frontend-Vercel-black?logo=vercel)](https://indiax-unified-farm.vercel.app)
-[![Render](https://img.shields.io/badge/Backend-Render-blue?logo=render)](https://indiax-backend.onrender.com/health)
-[![Python](https://img.shields.io/badge/AI-FastAPI-green?logo=fastapi)](https://indiax-ai.onrender.com/health)
+[![Render](https://img.shields.io/badge/Backend-Render-blue?logo=render)](https://indiax-unified-farm-chemical.onrender.com/health)
+[![Python](https://img.shields.io/badge/AI-FastAPI-green?logo=fastapi)](https://indiax-ai-engine.onrender.com/health)
 
 ---
 

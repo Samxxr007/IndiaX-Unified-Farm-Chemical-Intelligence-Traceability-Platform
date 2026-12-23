@@ -743,7 +743,7 @@ export function Estimate({
     ...(!isVet && applications.length
       ? [
           { id: 'pesticide' as IntelTab, label: 'Crop risk', Icon: Activity },
-          { id: 'phi' as IntelTab, label: 'PHI safety', Icon: Clock },
+          { id: 'phi' as IntelTab, label: 'PHI interval', Icon: Clock },
         ]
       : []),
     ...(treatments.length
@@ -795,8 +795,7 @@ export function Estimate({
         <Activity size={18} /> Operational intelligence &amp; advisory tools
       </summary>
       <p>
-        Advisory checks powered by synthetic ML models and deterministic
-        stewardship rules. Results never change harvest clearance or batch
+        Experimental crop model and record-based advisory checks. Results never change harvest clearance or batch
         verification status.
       </p>
 
@@ -807,6 +806,7 @@ export function Estimate({
             type="button"
             className="ix-intel-tab"
             aria-pressed={currentTab === id}
+            disabled={pending}
             onClick={() => {
               setActive(id);
               setResult(null);
@@ -891,12 +891,11 @@ export function Estimate({
           onSubmit={form(
             (body) =>
               runEstimate('/estimate/harvest-safety', body, (r) => ({
-                risk: r.riskLevel,
-                title: r.isSafe
+                title: r.intervalElapsed
                   ? `Pre-harvest interval elapsed (${r.daysElapsed}d / ${r.phiRequiredDays}d)`
-                  : `Wait ${r.daysRemaining} more day(s) (${r.daysElapsed}d / ${r.phiRequiredDays}d)`,
+                  : `Entered interval has ${r.daysRemaining} day(s) remaining (${r.daysElapsed}d / ${r.phiRequiredDays}d)`,
                 detail: r.explanation,
-                badge: r.source === 'ai-service' ? 'AI service' : 'Rule check',
+                badge: 'Rule check',
               })),
             {},
           )}
@@ -925,10 +924,9 @@ export function Estimate({
           onSubmit={form(
             (body) =>
               runEstimate('/estimate/amr-risk', body, (r) => ({
-                risk: r.riskLevel,
-                title: `${r.riskLevel} AMR stewardship risk · ${Math.round(r.amrRiskScore)}/100`,
+                title: r.reviewNeeded ? 'Review entered treatment details' : 'Reference duration comparison',
                 detail: (r.reasons || []).join(' '),
-                badge: `${r.whoCiaClassification} · ${r.source === 'ai-service' ? 'AI service' : 'Rule check'}`,
+                badge: `${r.whoCiaClassification} · User-entered category`,
               })),
             {},
           )}
@@ -965,10 +963,9 @@ export function Estimate({
           onSubmit={form(
             (body) =>
               runEstimate('/estimate/one-health', body, (r) => ({
-                risk: r.riskLevel,
-                title: `${r.riskLevel} One Health transfer risk · ${Math.round(r.oneHealthScore)}/100`,
+                title: 'Hypothetical transfer pathway',
                 detail: `${r.alert} ${r.mitigation || ''}`.trim(),
-                badge: r.source === 'ai-service' ? 'AI service' : 'Rule check',
+                badge: 'Scenario only',
               })),
             {},
           )}

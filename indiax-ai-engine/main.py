@@ -179,42 +179,33 @@ def predict_pesticide_risk(req: PesticideRiskRequest):
 
 @app.post("/harvest-safety")
 def predict_harvest_safety(req: HarvestSafetyRequest):
-    phi = req.phi_days_required or 14
+    phi = req.phi_days_required
     elapsed = req.days_since_last_spray
+    if phi < 0 or elapsed < 0:
+        raise HTTPException(422, "Intervals must be nonnegative")
     remaining = max(0, phi - elapsed)
-    is_safe = elapsed >= phi
-    
     return {
-        "isSafe": is_safe,
+        "intervalElapsed": remaining == 0,
         "daysRemaining": remaining,
         "phiRequiredDays": phi,
         "daysElapsed": elapsed,
-        "riskLevel": "LOW" if is_safe else "HIGH" if remaining > 5 else "MEDIUM",
-        "explanation": f"Full Pre-Harvest Interval ({phi} days) satisfied." if is_safe else f"PHI violation: Wait {remaining} more days before harvesting.",
-        "modelVersion": "indiax-rf-phi-v1.0"
+        "explanation": "Comparison of entered interval only. Does not establish harvest clearance or residue safety.",
+        "source": "rule-check"
     }
 
 # ── 3. Antimicrobial Misuse Detection
 @app.post("/antimicrobial-misuse")
 def detect_amr_misuse(req: AntimicrobialMisuseRequest):
-    reasons = []
-    is_hpcia = req.who_cia_category == "HPCIA" or "Enrofloxacin" in req.drug or "Colistin" in req.drug
-    
-    amr_score = 68.0 if is_hpcia else 25.0
-    if req.duration_days > (req.standard_duration_days or 4):
-        amr_score += 20.0
-        reasons.append(f"Course duration of {req.duration_days} days exceeds recommended {req.standard_duration_days} days")
-    if is_hpcia:
-        reasons.append("WHO Highest Priority Critically Important Antimicrobial (HPCIA)")
-        
+    category = req.who_cia_category or "UNKNOWN"
+    if not req.standard_duration_days or req.standard_duration_days < 1 or req.duration_days < 1:
+        raise HTTPException(422, "Course durations must be positive")
+    exceeds = req.duration_days > req.standard_duration_days
     return {
-        "isMisuse": is_hpcia or req.duration_days > 5,
-        "riskLevel": "HIGH" if amr_score >= 65 else "MEDIUM",
-        "amrRiskScore": min(100.0, amr_score),
-        "whoCiaClassification": "HPCIA" if is_hpcia else "CIA",
-        "reasons": reasons or ["Treatment within normal clinical protocols"],
-        "recommendedDurationDays": req.standard_duration_days or 4,
-        "modelVersion": "indiax-rf-amu-v1.0"
+        "reviewNeeded": exceeds or category in ("UNKNOWN", "HPCIA"),
+        "exceedsReference": exceeds,
+        "whoCiaClassification": category,
+        "reasons": ["Course length compared with entered reference.", "Classification is user-entered; clinical suitability and misuse require veterinary review."],
+        "source": "rule-check"
     }
 
 # ── 4. Withdrawal Period Predictor
@@ -256,23 +247,14 @@ def calculate_farm_score(req: FarmScoreRequest):
 # ── 6. One Health Cross-Contamination
 @app.post("/cross-contamination")
 def analyze_cross_contamination(req: CrossContaminationRequest):
-    risk_level = "HIGH" if req.composting_buffer_days < 14 else "MEDIUM" if req.composting_buffer_days < 30 else "LOW"
-    score = 75.0 if risk_level == "HIGH" else 45.0 if risk_level == "MEDIUM" else 15.0
-    
+    if req.composting_buffer_days < 0:
+        raise HTTPException(422, "Composting interval must be nonnegative")
     return {
-        "pathwayDetected": True,
-        "riskLevel": risk_level,
-        "oneHealthScore": score,
-        "pathwayDetails": {
-            "sourceUnit": req.source_herd,
-            "targetField": req.target_crop,
-            "antimicrobial": req.antibiotic_administered,
-            "compostingBufferDays": req.composting_buffer_days
-        },
-        "alert": f"One Health Alert: Manure from {req.source_herd} transferred to {req.target_crop} with only {req.composting_buffer_days} days composting.",
-        "mechanism": "Antibiotic residues and resistant bacterial strains can leach through organic manure into vegetable crops.",
-        "mitigation": "Enforce minimum 30-day aerobic composting buffer before manure application on edible produce fields.",
-        "modelVersion": "indiax-onehealth-rf-v1.0"
+        "pathwayDetected": False,
+        "compostingBufferDays": req.composting_buffer_days,
+        "alert": f"Hypothetical manure transfer from {req.source_herd} to {req.target_crop}. No actual transfer or contamination was detected.",
+        "mitigation": "Composting duration alone cannot establish safety; confirm records and applicable requirements with qualified specialists.",
+        "source": "scenario"
     }
 
 # ── 7. Recommendations

@@ -10,11 +10,11 @@ interface BrandPreloaderProps {
 }
 
 const STAGES = [
-  { at: 0, label: 'Initializing farm & livestock ledger' },
-  { at: 26, label: 'Verifying residue limit schemas' },
-  { at: 54, label: 'Syncing laboratory evidence channels' },
-  { at: 80, label: 'Preparing batch traceability passport' },
-  { at: 96, label: 'Workspace ready' },
+  { at: 0, label: 'Introducing farm & livestock ledger' },
+  { at: 26, label: 'Residue limit review' },
+  { at: 54, label: 'Laboratory evidence' },
+  { at: 80, label: 'Batch traceability passport' },
+  { at: 96, label: 'Opening IndiaX' },
 ];
 
 const CHAIN = [
@@ -30,6 +30,7 @@ export const BrandPreloader: React.FC<BrandPreloaderProps> = ({
 }) => {
   const [progress, setProgress] = useState(0);
   const [exiting, setExiting] = useState(false);
+  const finish = React.useRef<(() => void) | null>(null);
 
   useEffect(() => {
     const start = performance.now();
@@ -46,6 +47,7 @@ export const BrandPreloader: React.FC<BrandPreloaderProps> = ({
       exitTimer = window.setTimeout(onDone, reduced ? 260 : 700);
     };
 
+    finish.current = triggerExit;
     const tick = (now: number) => {
       const elapsed = now - start;
       const ratio = Math.min(1, elapsed / minDurationMs);
@@ -66,6 +68,7 @@ export const BrandPreloader: React.FC<BrandPreloaderProps> = ({
     rafId = requestAnimationFrame(tick);
 
     return () => {
+      finish.current = null;
       cancelAnimationFrame(rafId);
       if (exitTimer) window.clearTimeout(exitTimer);
     };
@@ -73,10 +76,7 @@ export const BrandPreloader: React.FC<BrandPreloaderProps> = ({
 
   const handleSkip = () => {
     if (exiting) return;
-    setProgress(100);
-    setExiting(true);
-    const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-    window.setTimeout(onDone, reduced ? 200 : 620);
+    finish.current?.();
   };
 
   const activeStage =

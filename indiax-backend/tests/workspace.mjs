@@ -130,7 +130,16 @@ const treatment = {
   route: 'ORAL',
 };
 await save(treatment, lab, 403);
-await save(treatment, vet);
+const savedTreatment = await save(treatment, vet);
+const phi = { applicationId, phi_days_required: '0' };
+assert.equal((await call('/estimate/harvest-safety', owner.token, phi)).intervalElapsed, true);
+await call('/estimate/harvest-safety', other.token, phi, 404);
+const amu = { treatmentId: savedTreatment.id, duration_days: '5', standard_duration_days: '4', who_cia_category: 'UNKNOWN' };
+assert.equal((await call('/estimate/amr-risk', vet.token, amu)).reviewNeeded, true);
+await call('/estimate/amr-risk', other.token, amu, 404);
+const pathway = { treatmentId: savedTreatment.id, fieldId, composting_buffer_days: '30' };
+assert.equal((await call('/estimate/one-health', owner.token, pathway)).pathwayDetected, false);
+await call('/estimate/one-health', other.token, pathway, 404);
 assert.equal((await call('/ledger', vet.token))[0].fields.length, 0);
 assert.equal(
   (await call('/ledger', owner.token))[0].livestockUnits[0].treatments[0]
@@ -139,6 +148,7 @@ assert.equal(
 );
 await post(owner, { action: 'remove', farmId, userId: vet.id });
 await save(treatment, vet, 404);
+await call("/estimate/amr-risk", vet.token, amu, 404);
 const createBatch = () =>
   save({ kind: 'batch', fieldId, date: '2025-05-01', quantity: 20 });
 const batch = await createBatch();

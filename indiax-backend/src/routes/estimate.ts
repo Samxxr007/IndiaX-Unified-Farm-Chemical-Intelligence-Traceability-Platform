@@ -130,41 +130,13 @@ estimate.post(
       );
       const crop = app.cropCycle?.crop.name ?? 'Crop';
 
-      try {
-        const response = await axios.post(
-          env.AI_SERVICE_URL + '/harvest-safety',
-          {
-            crop,
-            chemical: app.chemical.tradeName,
-            days_since_last_spray: daysElapsed,
-            phi_days_required,
-          },
-          { timeout: 6000, headers: aiHeaders() },
-        );
-        return sendSuccess(res, {
-          ...response.data,
-          crop,
-          chemical: app.chemical.tradeName,
-          source: 'ai-service',
-        });
-      } catch {
-        const remaining = Math.max(0, phi_days_required - daysElapsed);
-        const isSafe = daysElapsed >= phi_days_required;
-        return sendSuccess(res, {
-          isSafe,
-          daysRemaining: remaining,
-          phiRequiredDays: phi_days_required,
-          daysElapsed,
-          riskLevel: isSafe ? 'LOW' : remaining > 5 ? 'HIGH' : 'MEDIUM',
-          explanation: isSafe
-            ? `Entered interval (${phi_days_required} days) has elapsed.`
-            : `Wait ${remaining} more day(s) before reaching the entered ${phi_days_required}-day interval.`,
-          crop,
-          chemical: app.chemical.tradeName,
-          modelVersion: 'indiax-phi-check-fallback',
-          source: 'rule-fallback',
-        });
-      }
+      const daysRemaining = Math.max(0, phi_days_required - daysElapsed);
+      return sendSuccess(res, {
+        intervalElapsed: daysRemaining === 0,
+        daysRemaining, phiRequiredDays: phi_days_required, daysElapsed,
+        explanation: 'Compares the entered label interval with the selected application date only. Check all applications and obtain any required residue evidence before harvest.',
+        crop, chemical: app.chemical.tradeName, source: 'rule-check',
+      });
     } catch (e) {
       next(e);
     }
@@ -208,68 +180,21 @@ estimate.post(
       });
       if (!treatment) throw Errors.NOT_FOUND('Veterinary treatment');
 
-      try {
-        const response = await axios.post(
-          env.AI_SERVICE_URL + '/antimicrobial-misuse',
-          {
-            animal_species: treatment.unit.species,
-            disease: treatment.diagnosis ?? 'Unspecified',
-            drug: treatment.chemical.tradeName,
-            who_cia_category:
-              who_cia_category === 'UNKNOWN' ? 'CIA' : who_cia_category,
-            dosage: treatment.dose,
-            duration_days,
-            standard_duration_days,
-          },
-          { timeout: 6000, headers: aiHeaders() },
-        );
-        return sendSuccess(res, {
-          ...response.data,
-          drug: treatment.chemical.tradeName,
-          unit: treatment.unit.name,
-          source: 'ai-service',
-        });
-      } catch {
-        const drugText = (
-          treatment.chemical.tradeName +
-          ' ' +
-          treatment.chemical.activeIngredient
-        ).toLowerCase();
-        const isHpcia =
-          who_cia_category === 'HPCIA' ||
-          /enrofloxacin|ciprofloxacin|colistin|ceftiofur|macrolide/.test(
-            drugText,
-          );
-        const exceedsDuration = duration_days > standard_duration_days;
-        const score = Math.min(
-          100,
-          (isHpcia ? 62 : 24) + (exceedsDuration ? 22 : 0),
-        );
-        const reasons: string[] = [];
-        if (isHpcia) {
-          reasons.push(
-            'Flagged as Highest Priority Critically Important Antimicrobial (WHO HPCIA).',
-          );
-        }
-        if (exceedsDuration) {
-          reasons.push(
-            `Course length (${duration_days}d) exceeds reference duration (${standard_duration_days}d).`,
-          );
-        }
-        return sendSuccess(res, {
-          isMisuse: isHpcia || exceedsDuration,
-          riskLevel: score >= 65 ? 'HIGH' : score >= 40 ? 'MEDIUM' : 'LOW',
-          amrRiskScore: score,
-          whoCiaClassification: isHpcia ? 'HPCIA' : who_cia_category,
-          reasons: reasons.length
-            ? reasons
-            : ['Within entered reference duration; confirm clinically with vet.'],
-          drug: treatment.chemical.tradeName,
-          unit: treatment.unit.name,
-          modelVersion: 'indiax-amu-check-fallback',
-          source: 'rule-fallback',
-        });
-      }
+      const exceedsReference = duration_days > standard_duration_days;
+      const reasons = [
+        exceedsReference
+          ? 'Entered course length exceeds the entered reference duration.'
+          : 'Entered course length does not exceed the entered reference duration.',
+        who_cia_category === 'UNKNOWN'
+          ? 'Antimicrobial category is unknown.'
+          : 'Antimicrobial category is user-entered and has not been independently verified.',
+        'Duration and classification alone cannot establish misuse or clinical suitability. Review with the treating veterinarian.',
+      ];
+      return sendSuccess(res, {
+        reviewNeeded: exceedsReference || who_cia_category === 'UNKNOWN' || who_cia_category === 'HPCIA',
+        exceedsReference, whoCiaClassification: who_cia_category, reasons,
+        drug: treatment.chemical.tradeName, unit: treatment.unit.name, source: 'rule-check',
+      });
     } catch (e) {
       next(e);
     }
@@ -323,41 +248,13 @@ estimate.post(
 
       const targetCrop = field.cropCycles[0]?.crop.name ?? field.name;
 
-      try {
-        const response = await axios.post(
-          env.AI_SERVICE_URL + '/cross-contamination',
-          {
-            source_herd: treatment.unit.name,
-            target_crop: targetCrop,
-            antibiotic_administered: treatment.chemical.tradeName,
-            composting_buffer_days,
-          },
-          { timeout: 6000, headers: aiHeaders() },
-        );
-        return sendSuccess(res, {
-          ...response.data,
-          source: 'ai-service',
-        });
-      } catch {
-        const riskLevel =
-          composting_buffer_days < 14
-            ? 'HIGH'
-            : composting_buffer_days < 30
-              ? 'MEDIUM'
-              : 'LOW';
-        const score =
-          riskLevel === 'HIGH' ? 75 : riskLevel === 'MEDIUM' ? 45 : 15;
-        return sendSuccess(res, {
-          pathwayDetected: true,
-          riskLevel,
-          oneHealthScore: score,
-          alert: `Manure transfer from ${treatment.unit.name} (${treatment.chemical.tradeName}) to ${targetCrop} with ${composting_buffer_days} day(s) composting.`,
-          mitigation:
-            'Advisory guidance: maintain at least a 30-day aerobic composting buffer before applying treated herd manure to edible crop parcels.',
-          modelVersion: 'indiax-onehealth-check-fallback',
-          source: 'rule-fallback',
-        });
-      }
+      if (treatment.unit.farmId !== field.farmId)
+        throw Errors.BAD_REQUEST('Select a treatment and field from the same farm.');
+      return sendSuccess(res, {
+        source: 'scenario', pathwayDetected: false, compostingBufferDays: composting_buffer_days,
+        alert: `Hypothetical manure transfer from ${treatment.unit.name} to ${targetCrop}; entered composting interval: ${composting_buffer_days} days. No actual transfer or contamination was detected.`,
+        mitigation: 'Confirm manure handling, treatment history and applicable requirements with qualified specialists. Composting duration alone cannot establish safety.',
+      });
     } catch (e) {
       next(e);
     }
