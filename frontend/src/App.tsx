@@ -32,6 +32,7 @@ import { AdminDashboardPage } from './pages/admin/AdminDashboardPage';
 // Shared pages
 import { RiskIntelligencePage } from './pages/RiskIntelligencePage';
 import { ReportsPage } from './pages/ReportsPage';
+import { Workspace } from "./pages/Workspace";
 import { Ledger, BatchLookup } from './pages/Ledger';
 
 // Role-specific default dashboard helper
@@ -69,7 +70,7 @@ export const App: React.FC = () => {
     return <LoginPage />;
   }
 
-  if (user && !isDemo) return <Ledger />;
+  if (user && !isDemo) return <Workspace><Ledger /></Workspace>;
 
   const renderCurrentView = () => {
     switch (currentRoute) {

@@ -1,11 +1,15 @@
+import { Estimate } from './Workspace';
 import { useEffect, useState } from 'react';
 import { QRCodeSVG } from 'qrcode.react';
-import { Sprout, RefreshCw, LogOut } from 'lucide-react';
+import { RefreshCw } from 'lucide-react';
 import { apiClient } from '../api/client';
 import { useApp } from '../context/AppContext';
 import { Button } from '../components/ui/Button';
 
-type Product = { chemical: { tradeName: string; activeIngredient: string } };
+type Product = {
+  id: string;
+  chemical: { tradeName: string; activeIngredient: string };
+};
 type Batch = {
   batchCode: string;
   harvestDate: string;
@@ -261,7 +265,8 @@ function events(f: Farm) {
   ].sort((a, b) => b.date.localeCompare(a.date));
 }
 export function Ledger() {
-  const { user, logout } = useApp();
+  const { user } = useApp();
+  const vet = user.role === 'VETERINARIAN';
   const [farms, setFarms] = useState<Farm[]>([]);
   const [id, setId] = useState('');
   const [kind, setKind] = useState<Kind | null>(null);
@@ -310,19 +315,11 @@ export function Ledger() {
   const rows = farm ? events(farm) : [];
   return (
     <div className="min-h-screen bg-[#faf8f3] text-[#183e32]">
-      <header className="bg-[#123d32] text-white">
-        <div className="max-w-6xl mx-auto flex gap-3 items-center p-5">
-          <Sprout />
-          <strong className="text-xl mr-auto">IndiaX</strong>
-          <span className="truncate">{user.fullName}</span>
-          <button onClick={logout} aria-label="Sign out">
-            <LogOut size={20} />
-          </button>
-        </div>
-      </header>
       <main className="mx-auto max-w-6xl p-5 py-8 space-y-5">
         <div className="flex flex-wrap gap-3 items-center">
-          <h1 className="text-3xl font-semibold mr-auto">Farm ledger</h1>
+          <h1 className="text-3xl font-semibold mr-auto">
+            {vet ? 'Herd treatments' : 'Farm ledger'}
+          </h1>
           {farm && (
             <select
               aria-label="Active farm"
@@ -364,8 +361,9 @@ export function Ledger() {
         )}
         {!farm && !busy && !error && (
           <p>
-            Add your first farm to start recording field applications, livestock
-            treatments and harvests.
+            {vet
+              ? 'No assigned farms. Ask the farmer to grant access to your account email.'
+              : 'Add your first farm to start recording field applications, livestock treatments and harvests.'}
           </p>
         )}
         {farm && (
@@ -375,7 +373,12 @@ export function Ledger() {
             </p>
             <div className="grid grid-cols-3 gap-3 mt-5">
               {[
-                [farm.fields.length, 'Fields'],
+                vet
+                  ? [
+                      farm.livestockUnits.reduce((n, u) => n + u.headcount, 0),
+                      'Animals',
+                    ]
+                  : [farm.fields.length, 'Fields'],
                 [farm.livestockUnits.length, 'Herds & flocks'],
                 [rows.length, 'Records'],
               ].map(([v, l]) => (
@@ -390,6 +393,7 @@ export function Ledger() {
         <div className="flex gap-2 flex-wrap">
           {(Object.keys(actions) as Kind[]).map((k) => {
             if (
+              (vet && k !== 'treatment') ||
               (k !== 'farm' && !farm) ||
               (k === 'treatment' && !farm.livestockUnits.length) ||
               (['application', 'batch'].includes(k) && !farm.fields.length)
@@ -411,6 +415,23 @@ export function Ledger() {
             );
           })}
         </div>
+        {farm && !vet && (
+          <Estimate
+            key={farm.id}
+            applications={farm.fields.flatMap((f) =>
+              f.applications.map((a) => ({
+                id: a.id,
+                unit: a.quantityUnit,
+                label: [
+                  f.name,
+                  a.chemical.tradeName,
+                  a.applicationDate.slice(0, 10),
+                  a.quantity + ' ' + a.quantityUnit,
+                ].join(' · '),
+              })),
+            )}
+          />
+        )}
         {kind && (
           <form key={kind} className={panel} onSubmit={submit}>
             <h2 className="text-xl font-semibold">{actions[kind]}</h2>
@@ -439,7 +460,9 @@ export function Ledger() {
         {farm && (
           <div className="grid md:grid-cols-[1fr_2fr] gap-5 items-start break-words">
             <aside className={panel + ' min-w-0 space-y-3'}>
-              <h2 className="font-semibold text-lg">Fields & livestock</h2>
+              <h2 className="font-semibold text-lg">
+                {vet ? 'Herds & flocks' : 'Fields & livestock'}
+              </h2>
               {farm.fields.map((f) => (
                 <p key={f.id}>
                   {f.name} · {f.cropCycles[0]?.crop.name} · {f.areaHectares} ha
@@ -451,7 +474,11 @@ export function Ledger() {
                 </p>
               ))}
               {!farm.fields.length && !farm.livestockUnits.length && (
-                <p>Add a field or herd to unlock record entry.</p>
+                <p>
+                  {vet
+                    ? 'The farmer has not added a herd yet.'
+                    : 'Add a field or herd to unlock record entry.'}
+                </p>
               )}
             </aside>
             <section className={panel + ' min-w-0'}>

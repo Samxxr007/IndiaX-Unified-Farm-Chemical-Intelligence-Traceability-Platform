@@ -1,21 +1,38 @@
 # IndiaX — Unified Farm Chemical Intelligence & Traceability Platform
 
-## Live farmer ledger
+## Connected workspaces
 
-Sign up with a farmer account to save farms, fields, crop cycles, herds, applications, single-dose treatment records and harvests in PostgreSQL. Select a farm to search its history. Each harvest creates a public QR link showing crop, date, quantity and recorded status. New batches start pending. No certification or automated safety decision is issued.
+IndiaX records crop applications, livestock treatments and harvests in PostgreSQL. A farmer can share records with approved specialists and follow a harvest through lab reporting and regulatory review. The sign-in page also offers separate sample accounts. Demo changes are temporary.
 
-The five persona shortcuts open sample screens. Their changes are temporary. Real accounts use the ledger. The earlier project description below describes the prototype and its intended scope.
+| Workspace | Workflow |
+| --- | --- |
+| Farmer | Register a farm, create fields and herds, record applications and treatments, issue harvest QR links and manage the farm team. |
+| Veterinarian | View assigned herds and add treatment records with the prescribed withdrawal period. |
+| Laboratory | Enter a sample ID, analyte, method, date and measured concentration for an assigned harvest. |
+| Regulator | Review measurements, record a reason and place a batch on hold, reject it or verify the reported evidence. |
+| Administrator | Assign account roles, maintain sourced residue limits and inspect the latest audit events. |
 
-### Local setup
+### Run locally
 
-1. In `indiax-backend`, run `npm ci`. Set `DATABASE_URL` for a fresh PostgreSQL database and a private `JWT_SECRET` of at least 32 characters in `.env`. Use a new random value. Never commit credentials.
-2. Run `npm run prisma:push`, `npm run build` and `npm start`. No seed or Python service is required for the ledger.
-3. In `frontend`, run `npm ci` and `npm run dev`. Vite proxies `/api` to port 5000. For deployment, set `VITE_API_URL` to the matching backend URL ending in `/api/v1` before building. Set `FRONTEND_URL` on the backend.
-4. With the server pointing to a disposable local database, run `node tests/ledger.mjs` from `indiax-backend`. It creates two test accounts and sample records.
+1. Use Node 22 or later and a fresh PostgreSQL database. In `indiax-backend`, run `npm ci`. Create a private `.env` with `DATABASE_URL` and a random `JWT_SECRET` of at least 32 characters. Use fresh credentials. Never deploy the sample seed accounts.
+2. Run `npm run prisma:push`, then `npm run build`. To create the first administrator, run `node scripts/bootstrap-admin.mjs operator@example.org` with a new administrator address in a private terminal. Save the generated password. This command refuses to run if an admin already exists.
+3. Run `npm start`. In a second terminal, run `npm ci` and `npm run dev` from `frontend`. Open `http://localhost:5173`. The development proxy targets port 5000.
+4. New registrations start as farmers. A specialist must register without creating a farm. After identity checks, the administrator assigns the role. Farmers grant and revoke access under **Team & batches**. Changing a specialist’s role removes previous assignments.
+5. For optional estimates, install `indiax-ai-engine/requirements.txt` into an isolated Python environment. From that directory run `python generate_datasets.py`, `python train_models.py`, then `python -m uvicorn crop_service:app --port 8000`. Select a saved application under **Explore crop risk**. The random forests use synthetic data. Unsupported inputs and unavailable models produce errors. Predictions never change batch status.
 
-### Compatibility
+### Evidence and limits
 
-Only auth and ledger endpoints are enabled by default under `/api/v1`. Older routes lack consistent owner filtering. Use `ENABLE_LEGACY_DEMO_API=true` only with an isolated demo database. Existing integrations need review before deployment. The ledger loads all owned records on refresh. Pagination, correction workflows, specialist approvals, AI and offline sync remain outside this release.
+An administrator enters a crop, analyte, category, limit in mg/kg and source reference. A new rule supersedes the previous rule for the same normalized crop and analyte. No official limits are preloaded. The comparison uses current workspace limits. The audit event retains the limits and references used for a decision. A verified batch requires at least one measurement and all reported measurements must have a matching rule and fall within its limit. The system cannot determine whether a laboratory tested every relevant analyte. Verification covers the recorded evidence only and does not certify food safety. A hold allows more evidence. Rejection and verification close the review.
+
+QR pages show crop, batch code, date, quantity and status. They exclude account details, private review notes and measurements. Visible workspaces poll for alerts and review changes every 30 seconds. Use Refresh to reload the ledger. The application requires connectivity.
+
+### Test and deploy
+
+Use a disposable local database. Set `NODE_ENV=test`, `DATABASE_URL` and `JWT_SECRET` in both the API and test process environments. Start the built API on port 5000, then run `npm test` in `indiax-backend`. Set `TEST_AI=1` to exercise the running model as well. Tests create accounts, roles, a synthetic limit and farm records.
+
+The Render blueprint builds the UI and API together and runs the crop model separately. Use a fresh PostgreSQL connection for `DATABASE_URL` and supply `AI_SERVICE_URL` as the deployed crop service origin. The blueprint runs Prisma schema sync at startup, so review schema changes before using an existing database. For separate frontend hosting set `VITE_API_URL` to the backend URL ending in `/api/v1` at build time, and set `FRONTEND_URL` to the exact frontend origin on the backend. Set trusted proxy depth only when the network topology matches it.
+
+The live API exposes auth, ledger, workspace and estimate routes. Never enable `ENABLE_LEGACY_DEMO_API` on a live database. The older routes lack consistent owner filtering. The original pitch below describes prototype and planned capabilities, including simulated features.
 
 ## Original prototype overview
 

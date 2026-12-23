@@ -1,0 +1,40 @@
+services:
+  - type: web
+    name: indiax-workspace
+    runtime: node
+    plan: free
+    branch: feature/live-farm-ledger
+    buildCommand: cd frontend && npm ci --include=dev && npm run build && cd ../indiax-backend && npm ci --include=dev && npm run build
+    startCommand: cd indiax-backend && npm run prisma:push && npm start
+    healthCheckPath: /health
+    autoDeploy: false
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: NODE_ENV
+        value: production
+      - key: VITE_API_URL
+        value: /api/v1
+      - key: SERVE_CLIENT
+        value: "true"
+      - key: TRUST_PROXY_HOPS
+        value: "1"
+      - key: JWT_SECRET
+        generateValue: true
+      - key: DATABASE_URL
+        sync: false
+      - key: AI_SERVICE_URL
+        sync: false
+  - type: web
+    name: indiax-crop-estimates
+    runtime: python
+    rootDir: indiax-ai-engine
+    branch: feature/live-farm-ledger
+    plan: free
+    autoDeploy: false
+    buildCommand: pip install -r requirements.txt && python generate_datasets.py && python train_models.py
+    startCommand: uvicorn crop_service:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /health
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.12.10"

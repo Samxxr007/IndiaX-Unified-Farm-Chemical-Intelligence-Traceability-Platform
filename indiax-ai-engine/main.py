@@ -7,6 +7,7 @@ import os
 import json
 import joblib
 import numpy as np
+import pandas as pd
 from typing import List, Optional
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
@@ -142,51 +143,40 @@ def get_model_metrics():
 # ── 1. Pesticide Risk Prediction
 @app.post("/predict-pesticide-risk")
 def predict_pesticide_risk(req: PesticideRiskRequest):
-    reasons = []
-    
-    # Check if models loaded
-    if 'pesticide_cls' in models and 'crop' in encoders:
-        try:
-            crop_enc = encoders['crop']['crop'].transform([req.crop])[0] if req.crop in encoders['crop']['crop'].classes_ else 0
-            soil_enc = encoders['crop']['soil_type'].transform([req.soil_type])[0] if req.soil_type in encoders['crop']['soil_type'].classes_ else 0
-            class_enc = encoders['crop']['chemical_class'].transform([req.chemical_class])[0] if req.chemical_class in encoders['crop']['chemical_class'].classes_ else 0
-            
-            features = np.array([[
-                crop_enc, soil_enc, class_enc, req.is_banned,
-                req.quantity, req.recommended_dose, req.quantity / (req.recommended_dose or 50),
-                req.application_frequency, req.days_since_last_spray,
-                req.temperature_c, req.humidity_pct, req.rainfall_mm,
-                req.phi_days_required
-            ]])
-            
-            pred_level = str(models['pesticide_cls'].predict(features)[0])
-            pred_score = float(np.clip(models['pesticide_reg'].predict(features)[0], 5.0, 100.0))
-        except Exception as e:
-            pred_level = "MEDIUM"
-            pred_score = 45.0
-    else:
-        pred_level = "MEDIUM"
-        pred_score = 45.0
+    if not {"pesticide_cls", "pesticide_reg"} <= models.keys() or "crop" not in encoders:
+        raise HTTPException(503, "Crop models are unavailable")
+    coded = []
+    for key in ("crop", "soil_type", "chemical_class"):
+        encoder = encoders["crop"][key]
+        value = getattr(req, key)
+        if value not in encoder.classes_:
+            raise HTTPException(422, f"Unsupported {key}")
+        coded.append(encoder.transform([value])[0])
+    if not req.recommended_dose or req.recommended_dose <= 0 or req.quantity <= 0:
+        raise HTTPException(422, "Positive quantities required")
+    features = np.array([[
+        *coded, req.is_banned, req.quantity, req.recommended_dose,
+        req.quantity / req.recommended_dose, req.application_frequency,
+        req.days_since_last_spray, req.temperature_c, req.humidity_pct,
+        req.rainfall_mm, req.phi_days_required
+    ]])
+    if not np.isfinite(features.astype(float)).all():
+        raise HTTPException(422, "All features must be finite numbers")
+    try:
+        classifier = models["pesticide_cls"]
+        features = pd.DataFrame(features, columns=classifier.feature_names_in_)
+        return {
+            "trainingData": "synthetic",
+            "riskScore": round(float(np.clip(models["pesticide_reg"].predict(features)[0], 0, 100)), 1),
+            "riskLevel": str(classifier.predict(features)[0]),
+            "confidence": float(classifier.predict_proba(features)[0].max()),
+            "reasons": ["Exploratory estimate from synthetic training data"],
+            "modelVersion": "indiax-rf-pesticide-v1.1"
+        }
+    except Exception as exc:
+        raise HTTPException(503, "Model inference failed") from exc
 
-    if req.quantity > (req.recommended_dose or 50) * 1.3:
-        reasons.append(f"Application volume of {req.quantity} exceeds baseline canopy dosage")
-    if req.application_frequency >= 3:
-        reasons.append(f"Multiple consecutive sprays ({req.application_frequency}x) in phenological window")
-    if req.days_since_last_spray < (req.phi_days_required or 14):
-        reasons.append(f"Spray applied {req.days_since_last_spray} days ago; withholding requires {req.phi_days_required} days")
-    if not reasons:
-        reasons.append("Application adheres to standard GAP and CIBRC specifications")
 
-    return {
-        "riskScore": round(pred_score, 1),
-        "riskLevel": pred_level,
-        "confidence": 0.92,
-        "reasons": reasons,
-        "recommendedAction": "Delay harvest by 7 days" if pred_level == "HIGH" else "Standard pre-harvest monitoring",
-        "modelVersion": "indiax-rf-pesticide-v1.0"
-    }
-
-# ── 2. Harvest Safety (PHI) Predictor
 @app.post("/harvest-safety")
 def predict_harvest_safety(req: HarvestSafetyRequest):
     phi = req.phi_days_required or 14

@@ -50,7 +50,7 @@ export const LoginPage: React.FC = () => {
           </div>
         </div>
         <h2 className="text-center text-2xl sm:text-3xl font-extrabold text-earth-bark tracking-tight">
-          Sign In to IndiaX Cockpit
+          Sign in to IndiaX
         </h2>
         <p className="mt-1 text-center text-xs text-earth-timber font-mono">
           Unified Farm Chemical Intelligence & Traceability Platform
@@ -67,38 +67,6 @@ export const LoginPage: React.FC = () => {
               <span>{error}</span>
             </div>
           )}
-
-          {/* Demo Quick Access */}
-          <div className="p-3.5 bg-[#EAF5EC] rounded-lg border border-[#A7D7B5] text-[#1B4D3E]">
-            <div className="flex items-center gap-2 mb-1 font-mono">
-              <Sparkles className="w-4 h-4 text-[#1B4D3E] shrink-0" />
-              <span className="text-xs font-bold uppercase tracking-wider">EVALUATION & JUDGE DEMO — 5 PORTALS</span>
-            </div>
-            <p className="text-[11px] text-[#143D31] leading-snug mb-3">
-              Sample data only. Changes disappear on reload. Sign in below to save real records.
-            </p>
-            <div className="grid grid-cols-3 gap-1.5 mb-1.5">
-              <Button variant="leaf" size="sm" onClick={() => handleDemoLogin('farmer')} isLoading={isLoading}
-                className="font-bold shadow-sm text-xs">🌾 Farmer</Button>
-              <Button variant="outline" size="sm" onClick={() => handleDemoLogin('vet')} isLoading={isLoading}
-                className="font-bold shadow-sm text-xs">🩺 Vet</Button>
-              <Button variant="outline" size="sm" onClick={() => handleDemoLogin('admin')} isLoading={isLoading}
-                className="font-bold shadow-sm text-xs">⚙️ Admin</Button>
-            </div>
-            <div className="grid grid-cols-2 gap-1.5">
-              <Button variant="outline" size="sm" onClick={() => handleDemoLogin('lab')} isLoading={isLoading}
-                className="font-bold shadow-sm text-xs">🔬 Lab Analyst</Button>
-              <Button variant="outline" size="sm" onClick={() => handleDemoLogin('regulator')} isLoading={isLoading}
-                className="font-bold shadow-sm text-xs">🛡 Regulator</Button>
-            </div>
-          </div>
-
-          <div className="relative flex items-center justify-center font-mono">
-            <div className="border-t border-earth-border w-full" />
-            <span className="bg-white px-3 text-[11px] text-earth-timber uppercase tracking-wider font-bold">
-              Or Sign In
-            </span>
-          </div>
 
           <form onSubmit={handleSubmit} className="space-y-4">
             <Input
@@ -141,6 +109,32 @@ export const LoginPage: React.FC = () => {
             </button>
           </div>
 
+          <details><summary className="cursor-pointer text-sm text-center text-[#1B4D3E] mb-2">Explore demo accounts</summary>
+          <div className="p-3.5 bg-[#EAF5EC] rounded-lg border border-[#A7D7B5] text-[#1B4D3E]">
+            <div className="flex items-center gap-2 mb-1 font-mono">
+              <Sparkles className="w-4 h-4 text-[#1B4D3E] shrink-0" />
+              <span className="text-xs font-bold uppercase tracking-wider">Sample workspaces</span>
+            </div>
+            <p className="text-[11px] text-[#143D31] leading-snug mb-3">
+              Sample data only. Changes disappear on reload. Sign in above to save real records.
+            </p>
+            <div className="grid grid-cols-3 gap-1.5 mb-1.5">
+              <Button variant="leaf" size="sm" onClick={() => handleDemoLogin('farmer')} isLoading={isLoading}
+                className="font-bold shadow-sm text-xs">🌾 Farmer</Button>
+              <Button variant="outline" size="sm" onClick={() => handleDemoLogin('vet')} isLoading={isLoading}
+                className="font-bold shadow-sm text-xs">🩺 Vet</Button>
+              <Button variant="outline" size="sm" onClick={() => handleDemoLogin('admin')} isLoading={isLoading}
+                className="font-bold shadow-sm text-xs">⚙️ Admin</Button>
+            </div>
+            <div className="grid grid-cols-2 gap-1.5">
+              <Button variant="outline" size="sm" onClick={() => handleDemoLogin('lab')} isLoading={isLoading}
+                className="font-bold shadow-sm text-xs">🔬 Lab Analyst</Button>
+              <Button variant="outline" size="sm" onClick={() => handleDemoLogin('regulator')} isLoading={isLoading}
+                className="font-bold shadow-sm text-xs">🛡 Regulator</Button>
+            </div>
+          </div>
+
+          </details>
           <div className="pt-1 flex items-center justify-center gap-2 text-[11px] text-earth-timber font-mono">
             <ShieldCheck className="w-4 h-4 text-[#2B9348]" />
             <span>Farm records and batch lookup</span>

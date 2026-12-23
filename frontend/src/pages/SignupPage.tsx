@@ -50,7 +50,7 @@ export const SignupPage: React.FC = () => {
         </div>
         <h2 className="text-center text-2xl font-extrabold text-earth-bark">Create Your IndiaX Account</h2>
         <p className="mt-1 text-center text-xs text-earth-timber font-mono">
-          Register to access Farm Chemical Intelligence & Traceability
+          New accounts start as farmers. An administrator can assign a specialist role before you create a farm.
         </p>
       </div>
 

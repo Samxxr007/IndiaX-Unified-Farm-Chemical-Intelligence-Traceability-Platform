@@ -12,7 +12,7 @@
     "prisma:migrate": "prisma migrate dev --name init",
     "prisma:studio": "prisma studio",
     "prisma:seed": "node ./node_modules/ts-node/dist/bin.js prisma/seed.ts",
-    "test": "jest --detectOpenHandles"
+    "test": "node tests/ledger.mjs && node tests/workspace.mjs"
   },
   "dependencies": {
     "@prisma/client": "^5.22.0",

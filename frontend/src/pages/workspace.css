@@ -1,0 +1,220 @@
+.ix-shell {
+  min-height: 100vh;
+  background: #faf8f3;
+  color: #183e32;
+  font-size: 15px;
+  overflow-wrap: anywhere;
+}
+.ix-head {
+  background: #113e33;
+  color: white;
+}
+.ix-head > div,
+.ix-tabs,
+.ix-work {
+  max-width: 72rem;
+  margin: auto;
+  padding: 1.25rem;
+}
+.ix-head > div,
+.ix-tabs,
+.ix-head button,
+.ix-line,
+.ix-work summary {
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+}
+.ix-head b {
+  font-size: 1.25rem;
+  letter-spacing: -0.04em;
+}
+.ix-head span {
+  margin-right: auto;
+  font-size: 0.85rem;
+  color: #d1e9dc;
+}
+.ix-head button {
+  padding: 0.5rem;
+  background: #ffffff14;
+  border-radius: 0.55rem;
+  gap: 0.35rem;
+}
+.ix-tabs {
+  padding-block: 0;
+  border-bottom: 1px solid #dfded6;
+  font-size: 0.86rem;
+  gap: 1.2rem;
+}
+.ix-tabs button {
+  padding: 1rem 0;
+  border-bottom: 3px solid transparent;
+}
+.ix-tabs button[aria-pressed='true'] {
+  border-color: #226847;
+  font-weight: 700;
+}
+.ix-tabs span {
+  margin-left: auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 30%;
+}
+.ix-work fieldset,
+.ix-work {
+  min-width: 0;
+}
+.ix-work h1 {
+  font-size: clamp(1.6rem, 4vw, 2rem);
+  font-weight: 650;
+  letter-spacing: -0.04em;
+}
+.ix-work h3 {
+  font-size: 1.12rem;
+  font-weight: 650;
+}
+.ix-card {
+  padding: 1.35rem;
+  background: #fff;
+  border: 1px solid #dedfd7;
+  border-radius: 1rem;
+  margin: 1rem auto;
+  box-shadow: 0 3px 10px #40321905;
+}
+.ix-work p {
+  font-size: 0.9rem;
+  color: #526159;
+  margin: 0.5rem 0;
+}
+.ix-work a {
+  color: #226847;
+  text-decoration: underline;
+}
+.ix-work form {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 185px), 1fr));
+  align-items: end;
+  gap: 1rem;
+  margin-top: 1rem;
+}
+.ix-work label {
+  display: block;
+  font-weight: 600;
+  font-size: 0.82rem;
+  min-width: 0;
+  max-width: 100%;
+}
+.ix-work :is(input, select) {
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  background: white;
+  border: 1px solid #ced4cd;
+  border-radius: 0.6rem;
+  display: block;
+  padding: 0.6rem;
+  margin-top: 0.35rem;
+  font-size: 1rem;
+  font-weight: 400;
+  height: 44px;
+}
+.ix-work button {
+  min-height: 42px;
+}
+.ix-work summary {
+  cursor: pointer;
+  font-weight: 650;
+}
+.ix-work summary:after {
+  content: '+';
+  margin-left: auto;
+}
+.ix-work details[open] > summary:after,
+details.ix-work[open] > summary:after {
+  content: '−';
+}
+.ix-work details {
+  margin-top: 1rem;
+}
+.ix-stats {
+  background: #205745;
+  color: #e6f4ed;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  gap: 1.25rem;
+  padding: 1.5rem;
+  border-radius: 1rem;
+  font-size: 0.88rem;
+  margin: 1rem auto;
+}
+.ix-stats b {
+  display: block;
+  font-size: 2rem;
+  color: white;
+}
+.ix-line {
+  justify-content: space-between;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+.ix-line > input,
+.ix-line > form {
+  width: min(100%, 25rem);
+  margin: 0;
+}
+.ix-line + .ix-line {
+  border-top: 1px solid #eceee7;
+  padding-top: 1rem;
+  margin-top: 1rem;
+}
+.ix-chip {
+  font-size: 0.75rem;
+  border-radius: 1rem;
+  padding: 0.35rem 0.8rem;
+  background: #e7f1e9;
+}
+.ix-result {
+  background: #f6f7f3;
+  padding: 1rem;
+  border-radius: 0.75rem;
+  margin: 0.75rem 0;
+}
+.ix-error,
+.ix-feedback {
+  display: block;
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  padding: 0.75rem 1rem;
+  background: #def1e3;
+  text-align: center;
+  width: 100%;
+}
+.ix-error {
+  background: #ffebde;
+  color: #862c0b;
+}
+@media (max-width: 600px) {
+  .ix-tabs span {
+    display: none;
+  }
+  .ix-head > div {
+    gap: 0.5rem;
+    padding: 0.85rem;
+  }
+  .ix-head span {
+    font-size: 0.75rem;
+  }
+  .ix-tabs {
+    justify-content: space-between;
+    gap: 0.4rem;
+  }
+  .ix-card {
+    padding: 1rem;
+  }
+  .ix-stats {
+    padding: 1rem;
+    gap: 0.7rem;
+  }
+}

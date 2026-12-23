@@ -1,3 +1,5 @@
+import { notify } from './workspace';
+import { requireRole } from '../middleware/roleGuard';
 import { Router } from 'express';
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
@@ -105,15 +107,28 @@ ledgerRouter.get('/batch/:code', async (req, res, next) => {
     next(e);
   }
 });
-ledgerRouter.use(authenticate);
+ledgerRouter.use(authenticate, requireRole('FARMER', 'VETERINARIAN'));
 ledgerRouter.get('/', async (req, res, next) => {
   try {
+    const vet = req.user!.role === 'VETERINARIAN';
     const farms = await prisma.farm.findMany({
-      where: { ownerId: req.user!.id, isActive: true },
+      where: {
+        ...(vet
+          ? {
+              members: { some: { userId: req.user!.id, role: 'VETERINARIAN' } },
+            }
+          : { ownerId: req.user!.id }),
+        isActive: true,
+      },
       orderBy: { createdAt: 'desc' },
-      include: {
+      select: {
+        id: true,
+        name: true,
+        district: true,
+        state: true,
+        totalAreaHectares: true,
         fields: {
-          where: { isActive: true },
+          where: vet ? { id: '' } : { isActive: true },
           include: {
             cropCycles: {
               orderBy: { plantingDate: 'desc' },
@@ -139,7 +154,14 @@ ledgerRouter.post('/', validate(record), async (req, res, next) => {
   try {
     const input = req.body as z.infer<typeof record>;
     const ownerId = req.user!.id;
-    const farm = { ownerId, isActive: true };
+    const vet = req.user!.role === 'VETERINARIAN';
+    if (vet && input.kind !== 'treatment') throw Errors.FORBIDDEN();
+    const farm = vet
+      ? {
+          members: { some: { userId: ownerId, role: 'VETERINARIAN' } },
+          isActive: true,
+        }
+      : { ownerId, isActive: true };
     const saved = await prisma.$transaction(
       async (tx) => {
         if (input.kind === 'farm') {
@@ -195,14 +217,20 @@ ledgerRouter.post('/', validate(record), async (req, res, next) => {
             diagnosis,
             withdrawalPeriodDays,
           } = input;
-          if (
-            !(await tx.livestockUnit.findFirst({
-              where: { id: unitId, isActive: true, farm },
-            }))
-          )
-            throw Errors.NOT_FOUND('Unit');
+          const herd = await tx.livestockUnit.findFirst({
+            where: { id: unitId, isActive: true, farm },
+          });
+          if (!herd) throw Errors.NOT_FOUND('Unit');
+          await notify(
+            tx,
+            herd.farmId,
+            'Treatment recorded · ' + herd.name,
+            ownerId,
+            ['VETERINARIAN'],
+          );
           return tx.treatment.create({
             data: {
+              ...(vet ? { veterinarian: { connect: { id: ownerId } } } : {}),
               unit: { connect: { id: unitId } },
               chemical: {
                 create: {
@@ -234,7 +262,14 @@ ledgerRouter.post('/', validate(record), async (req, res, next) => {
           throw Errors.BAD_REQUEST(
             'Choose a field with a crop planted by this date.',
           );
-        if (input.kind === 'batch')
+        if (input.kind === 'batch') {
+          await notify(
+            tx,
+            field.farmId,
+            'New harvest · ' + field.name,
+            ownerId,
+            ['LABORATORY', 'REGULATOR'],
+          );
           return tx.harvestBatch.create({
             data: {
               fieldId: field.id,
@@ -244,6 +279,7 @@ ledgerRouter.post('/', validate(record), async (req, res, next) => {
               quantity: input.quantity,
             },
           });
+        }
         const {
           tradeName,
           activeIngredient,

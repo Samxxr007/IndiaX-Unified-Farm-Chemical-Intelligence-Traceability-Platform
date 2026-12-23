@@ -12,21 +12,23 @@ export function createApp() {
   const app = express();
 
   // ── Security ─────────────────────────────────────────────────────────────
+  if (process.env.TRUST_PROXY_HOPS === '1') app.set('trust proxy', 1);
   app.use(helmet());
   app.use(
     cors({
       origin: (origin, callback) => {
-        // Allow requests with no origin (like mobile apps, curl, server-to-server) or from Vercel/localhost
-        if (!origin || origin.includes('localhost') || origin.endsWith('.vercel.app') || origin === env.FRONTEND_URL) {
-          callback(null, true);
-        } else {
-          callback(null, true);
-        }
+        callback(
+          null,
+          !origin ||
+            env.FRONTEND_URL.split(',')
+              .map((s) => s.trim())
+              .includes(origin),
+        );
       },
       credentials: true,
       methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
       allowedHeaders: ['Content-Type', 'Authorization'],
-    })
+    }),
   );
 
   // ── Parsing ───────────────────────────────────────────────────────────────
@@ -46,17 +48,38 @@ export function createApp() {
 
   // ── Health Check ──────────────────────────────────────────────────────────
   app.get('/health', (_req, res) => {
-    res.json({ status: 'ok', timestamp: new Date().toISOString(), service: 'indiax-backend' });
+    res.json({
+      status: 'ok',
+      timestamp: new Date().toISOString(),
+      service: 'indiax-backend',
+    });
   });
 
   // ── API Routes ────────────────────────────────────────────────────────────
-  app.use('/api/v1', apiRouter);
+  app.use(
+    '/api/v1',
+    (_req, res, next) => {
+      res.set('Cache-Control', 'no-store');
+      next();
+    },
+    apiRouter,
+  );
+  if (process.env.SERVE_CLIENT === 'true') {
+    const client = path.resolve(process.cwd(), '../frontend/dist');
+    app.use(express.static(client));
+    app.get('/verify/:code', (_req, res) =>
+      res.sendFile(path.join(client, 'index.html')),
+    );
+  }
 
   // ── 404 Handler ───────────────────────────────────────────────────────────
   app.use((_req, res) => {
     res.status(404).json({
       success: false,
-      error: { code: 'NOT_FOUND', message: 'The requested endpoint does not exist.' },
+      error: {
+        code: 'NOT_FOUND',
+        message: 'The requested endpoint does not exist.',
+      },
     });
   });
 
