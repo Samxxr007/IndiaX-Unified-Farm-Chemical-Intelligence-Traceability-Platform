@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "node ./node_modules/ts-node-dev/lib/bin.js --respawn --transpile-only src/server.ts",
     "build": "prisma generate && tsc",
+    "postbuild": "node scripts/build-client.cjs",
     "start": "node dist/server.js",
     "prisma:generate": "prisma generate",
     "prisma:push": "prisma db push",

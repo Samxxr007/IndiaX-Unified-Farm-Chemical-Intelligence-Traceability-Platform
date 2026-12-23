@@ -30,7 +30,7 @@ QR pages show crop, batch code, date, quantity and status. They exclude account 
 
 Use a disposable local database. Set `NODE_ENV=test`, `DATABASE_URL` and `JWT_SECRET` in both the API and test process environments. Start the built API on port 5000, then run `npm test` in `indiax-backend`. Set `TEST_AI=1` to exercise the running model as well. Tests create accounts, roles, a synthetic limit and farm records.
 
-The Render blueprint builds the UI and API together and runs the crop model separately. Use a fresh PostgreSQL connection for `DATABASE_URL` and supply `AI_SERVICE_URL` as the deployed crop service origin. The blueprint runs Prisma schema sync at startup, so review schema changes before using an existing database. For separate frontend hosting set `VITE_API_URL` to the backend URL ending in `/api/v1` at build time, and set `FRONTEND_URL` to the exact frontend origin on the backend. Set trusted proxy depth only when the network topology matches it.
+The existing Render Node service builds the frontend alongside the API. Set `SERVE_CLIENT=true` and `AI_SERVICE_URL` to the existing Python service origin. The API uses the configured `DATABASE_URL`. Never run seed scripts against the live database. For separate frontend hosting, set `VITE_API_URL` to the API origin ending in `/api/v1` at build time and set `FRONTEND_URL` on the backend. Set proxy depth only when it matches the network topology.
 
 The live API exposes auth, ledger, workspace and estimate routes. Never enable `ENABLE_LEGACY_DEMO_API` on a live database. The older routes lack consistent owner filtering. The original pitch below describes prototype and planned capabilities, including simulated features.
 

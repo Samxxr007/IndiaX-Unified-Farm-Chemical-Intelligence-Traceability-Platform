@@ -38,7 +38,7 @@ export async function login(data: LoginInput) {
     where: { email: data.email },
   });
 
-  if (!user || !user.isActive) {
+  if (!user || !user.isActive || (env.NODE_ENV === 'production' && ['admin@indiax.app','vet@indiax.app','farmer@indiax.app'].includes(user.email))) {
     throw Errors.INVALID_CREDENTIALS();
   }
 
