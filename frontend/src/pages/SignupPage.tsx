@@ -5,21 +5,12 @@ import { Input } from '../components/ui/Input';
 import { ShieldCheck, Lock, User, Mail, Phone, Sprout, AlertCircle } from 'lucide-react';
 import { apiClient } from '../api/client';
 
-const ROLES = [
-  { value: 'FARMER', label: 'Farmer / Agronomist' },
-  { value: 'VETERINARIAN', label: 'Veterinarian' },
-  { value: 'LABORATORY', label: 'Lab Technician' },
-  { value: 'PROCESSOR', label: 'Food Processor' },
-  { value: 'REGULATOR', label: 'Regulatory Inspector' },
-];
-
 export const SignupPage: React.FC = () => {
   const { login, setCurrentRoute } = useApp();
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
   const [phone, setPhone] = useState('');
   const [password, setPassword] = useState('');
-  const [role, setRole] = useState('FARMER');
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState('');
 
@@ -33,7 +24,7 @@ export const SignupPage: React.FC = () => {
         email,
         phone: phone || undefined,
         password,
-        role,
+        role: 'FARMER',
       });
       // Auto-login after registration
       await login(email, password);
@@ -95,32 +86,19 @@ export const SignupPage: React.FC = () => {
             <Input
               label="Phone (optional, format: +91XXXXXXXXXX)"
               type="text"
-              value={phone}
+              value={phone} pattern="\+91[0-9]{10}"
               onChange={(e) => setPhone(e.target.value)}
               leftIcon={<Phone className="w-4 h-4" />}
               placeholder="+919876543210"
             />
             <Input
               label="Password (min 8 characters)"
-              type="password"
+              type="password" minLength={8} maxLength={72}
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               leftIcon={<Lock className="w-4 h-4" />}
               required
             />
-
-            <div>
-              <label className="block text-xs font-bold text-earth-bark mb-1.5">Role</label>
-              <select
-                value={role}
-                onChange={(e) => setRole(e.target.value)}
-                className="w-full rounded-lg border border-earth-border px-3 py-2 text-sm text-earth-bark bg-white focus:outline-none focus:ring-2 focus:ring-[#2D6A4F]/40"
-              >
-                {ROLES.map((r) => (
-                  <option key={r.value} value={r.value}>{r.label}</option>
-                ))}
-              </select>
-            </div>
 
             <Button type="submit" variant="leaf" size="md" isLoading={isLoading} className="w-full font-bold">
               Create Account

@@ -27,15 +27,6 @@ import {
   MOCK_ACTIVITY_FEED,
 } from '../mocks/data';
 
-const DEFAULT_USER: UserProfile = {
-  id: 'usr-farmer-01',
-  email: 'farmer@indiax.app',
-  fullName: 'Sameer Patil',
-  name: 'Sameer Patil',
-  role: 'FARMER',
-  phone: '+91 98230 44912',
-};
-
 // ─── User Profile Type ────────────────────────────────────────────────────────
 
 export interface UserProfile {
@@ -274,6 +265,7 @@ interface AppContextType {
   // Auth
   user: UserProfile | null;
   isAuthenticated: boolean;
+  isDemo: boolean;
   isAuthLoading: boolean;
   login: (email: string, password: string) => Promise<void>;
   loginDemo: (role?: 'farmer' | 'vet' | 'admin' | 'lab' | 'regulator') => Promise<void>;
@@ -336,12 +328,10 @@ const AppContext = createContext<AppContextType | null>(null);
 
 export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   // Auth state
-  const [user, setUser] = useState<UserProfile | null>(() => {
-    const token = getToken();
-    return token ? { ...DEFAULT_USER } : null;
-  });
-  const [isAuthenticated, setIsAuthenticated] = useState<boolean>(() => !!getToken());
-  const [isAuthLoading, setIsAuthLoading] = useState(false);
+  const [user, setUser] = useState<UserProfile | null>(null);
+  const [isAuthenticated, setIsAuthenticated] = useState(false);
+  const [isDemo, setIsDemo] = useState(false);
+  const [isAuthLoading, setIsAuthLoading] = useState(() => !!getToken());
 
   // Navigation state with URL query & hash recognition for QR scanning
   const [currentRoute, setCurrentRouteState] = useState<string>(() => {
@@ -442,21 +432,20 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   // ── Bootstrap auth on mount ──────────────────────────────────────────────────
   useEffect(() => {
     const token = getToken();
-    if (!token) {
-      setIsAuthenticated(false);
+    if (!token || token.startsWith('demo-')) {
+      clearToken();
+      setIsAuthLoading(false);
       return;
     }
-    // Validate token by fetching current user from backend
-    apiClient.get<UserProfile>('/auth/me')
-      .then((u) => {
-        setUser({ ...u, name: (u as any).fullName || (u as any).name });
-        setIsAuthenticated(true);
-      })
-      .catch(() => {
-        // Fallback to demo session if offline
-        setUser({ ...DEFAULT_USER });
-        setIsAuthenticated(true);
-      });
+    let active = true;
+    apiClient.get<UserProfile>('/auth/me').then(profile => {
+      if (!active || getToken() !== token) return;
+      setUser({ ...profile, name: profile.fullName });
+      setIsAuthenticated(true);
+    }).catch(() => {
+      if (active && getToken() === token) clearToken();
+    }).finally(() => { if (active) setIsAuthLoading(false); });
+    return () => { active = false; };
   }, []);
 
   // ── Load farms ───────────────────────────────────────────────────────────────
@@ -599,24 +588,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
   }, [isAuthenticated]);
 
-  // Trigger data load after auth
-  useEffect(() => {
-    if (!isAuthenticated) return;
-    refetchFarms();
-    refetchChemicals();
-    refetchApplications();
-    refetchNotifications();
-    refetchBatches();
-    refetchDashboard();
-  }, [isAuthenticated]);
-
-  useEffect(() => {
-    if (activeFarmId && isAuthenticated) {
-      refetchFields(activeFarmId);
-      refetchLivestock(activeFarmId);
-    }
-  }, [activeFarmId, isAuthenticated]);
-
   // ── Computed active farm ─────────────────────────────────────────────────────
   const activeFarm: Farm = allFarms.find((f) => f.id === activeFarmId) || allFarms[0] || MOCK_FARMS[0];
 
@@ -632,29 +603,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const login = useCallback(async (email: string, password: string) => {
-    try {
-      const res = await apiClient.post<{ user: UserProfile; accessToken: string }>('/auth/login', { email, password });
-      setToken((res as any).accessToken);
-      const loggedUser = (res as any).user;
-      setUser({ ...loggedUser, name: loggedUser.fullName || loggedUser.name });
-      setIsAuthenticated(true);
-      setCurrentRoute(getRoleDashboard(loggedUser.role));
-      addToast({ type: 'success', title: `Welcome, ${loggedUser.fullName || 'User'}!`, message: `${loggedUser.role} portal loaded.` });
-    } catch (err: any) {
-      const inferredRole = email.includes('vet') ? 'VETERINARIAN'
-        : email.includes('lab') ? 'LABORATORY'
-        : email.includes('regulator') ? 'REGULATOR'
-        : email.includes('admin') ? 'ADMIN'
-        : 'FARMER';
-      const nameMap: Record<string, string> = { VETERINARIAN: 'Dr. Kavita Deshmukh', LABORATORY: 'Dr. A. K. Sharma', REGULATOR: 'Rajesh Varma', ADMIN: 'IndiaX Admin', FARMER: 'Sameer Patil' };
-      const demoUser = { id: `demo-${inferredRole}`, email, fullName: nameMap[inferredRole], name: nameMap[inferredRole], role: inferredRole, phone: '+919823044912' };
-      setToken('demo-token-active');
-      setUser(demoUser);
-      setIsAuthenticated(true);
-      setCurrentRoute(getRoleDashboard(inferredRole));
-      addToast({ type: 'info', title: `Welcome, ${demoUser.fullName}!`, message: `${inferredRole} portal loaded.` });
-    }
-  }, [addToast]);
+    const { user, accessToken } = await apiClient.post<{ user: UserProfile; accessToken: string }>('/auth/login', { email, password });
+    setToken(accessToken);
+    setIsDemo(false);
+    setUser({ ...user, name: user.fullName });
+    setIsAuthenticated(true);
+    setCurrentRoute(getRoleDashboard(user.role));
+  }, [setCurrentRoute]);
 
   const switchRole = useCallback((role: 'FARMER' | 'VETERINARIAN' | 'LABORATORY' | 'REGULATOR' | 'ADMIN') => {
     const roleProfiles: Record<string, { id: string; email: string; fullName: string; role: string; phone: string; initialRoute: string; message: string }> = {
@@ -706,7 +661,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     };
 
     const target = roleProfiles[role] || roleProfiles.FARMER;
-    setToken('demo-token-active');
+    clearToken();
+    setIsDemo(true);
     setUser({ ...target, name: target.fullName });
     setIsAuthenticated(true);
     setCurrentRoute(target.initialRoute);
@@ -730,6 +686,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const logout = useCallback(() => {
     clearToken();
     setUser(null);
+    setIsDemo(false);
     setIsAuthenticated(false);
     setCurrentRoute('login');
     addToast({ type: 'info', title: 'Signed out', message: 'Session ended.' });
@@ -971,6 +928,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       value={{
         user,
         isAuthenticated,
+        isDemo,
         isAuthLoading,
         login,
         loginDemo,

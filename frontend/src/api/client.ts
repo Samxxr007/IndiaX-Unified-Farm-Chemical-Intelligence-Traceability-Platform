@@ -3,7 +3,7 @@
  * Set VITE_API_URL in frontend/.env to your backend URL.
  * Defaults to localhost:5000/api/v1 for development.
  */
-const BASE_URL = ((import.meta as any).env?.VITE_API_URL as string) || 'http://localhost:5000/api/v1';
+const BASE_URL = ((import.meta as any).env?.VITE_API_URL as string) || '/api/v1';
 
 
 const TOKEN_KEY = 'indiax_access_token';
@@ -64,10 +64,10 @@ async function request<T>(endpoint: string, options: RequestOptions = {}): Promi
 
   // Handle 401 — token expired or invalid
   if (response.status === 401) {
-    if (token && !token.startsWith('demo-')) {
+    if (token && token === getToken()) {
       clearToken();
     }
-    throw new Error('Session expired or unauthorized.');
+    throw new Error(endpoint === '/auth/login' ? 'Invalid email or password.' : 'Session expired. Sign in again.');
   }
 
   const json = await response.json();

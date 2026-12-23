@@ -75,7 +75,7 @@ export const LoginPage: React.FC = () => {
               <span className="text-xs font-bold uppercase tracking-wider">EVALUATION & JUDGE DEMO — 5 PORTALS</span>
             </div>
             <p className="text-[11px] text-[#143D31] leading-snug mb-3">
-              One-click per role. Each lands on its unique cockpit dashboard.
+              Sample data only. Changes disappear on reload. Sign in below to save real records.
             </p>
             <div className="grid grid-cols-3 gap-1.5 mb-1.5">
               <Button variant="leaf" size="sm" onClick={() => handleDemoLogin('farmer')} isLoading={isLoading}
@@ -143,7 +143,7 @@ export const LoginPage: React.FC = () => {
 
           <div className="pt-1 flex items-center justify-center gap-2 text-[11px] text-earth-timber font-mono">
             <ShieldCheck className="w-4 h-4 text-[#2B9348]" />
-            <span>FSSAI / CIBRC Central Compliance Gateway</span>
+            <span>Farm records and batch lookup</span>
           </div>
         </div>
       </div>

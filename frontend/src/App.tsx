@@ -32,7 +32,7 @@ import { AdminDashboardPage } from './pages/admin/AdminDashboardPage';
 // Shared pages
 import { RiskIntelligencePage } from './pages/RiskIntelligencePage';
 import { ReportsPage } from './pages/ReportsPage';
-import { PublicQRVerificationPage } from './pages/PublicQRVerificationPage';
+import { Ledger, BatchLookup } from './pages/Ledger';
 
 // Role-specific default dashboard helper
 function getDefaultDashboard(role: string) {
@@ -46,13 +46,13 @@ function getDefaultDashboard(role: string) {
 }
 
 export const App: React.FC = () => {
-  const { currentRoute, setCurrentRoute, isAuthenticated, user } = useApp();
+  const { currentRoute, setCurrentRoute, isAuthenticated, isAuthLoading, isDemo, user } = useApp();
 
   // Public Consumer QR Verification Route
   if (currentRoute.startsWith('verify-')) {
-    const batchNumber = currentRoute.replace('verify-', '') || 'TOM-2026-001';
-    return <PublicQRVerificationPage batchNumber={batchNumber} />;
+    return <BatchLookup key={currentRoute} code={currentRoute.slice(7)} />;
   }
+  if (isAuthLoading) return <p className="p-8">Opening your workspace…</p>;
 
   // Public Landing Page
   if (currentRoute === 'landing') {
@@ -68,6 +68,8 @@ export const App: React.FC = () => {
   if (currentRoute === 'login' || !isAuthenticated) {
     return <LoginPage />;
   }
+
+  if (user && !isDemo) return <Ledger />;
 
   const renderCurrentView = () => {
     switch (currentRoute) {
@@ -116,7 +118,7 @@ export const App: React.FC = () => {
       <div className="mb-4 p-2.5 bg-gradient-to-r from-emerald-900 to-primary-dark text-white rounded-lg shadow-sm flex flex-col sm:flex-row items-center justify-between gap-2 text-xs">
         <div className="flex items-center gap-2">
           <span className="w-5 h-5 rounded-full bg-emerald-400/20 text-emerald-300 font-bold flex items-center justify-center text-[10px]">✦</span>
-          <span className="font-semibold">Demo Personas:</span>
+          <span className="font-semibold">Demo only · Unsaved</span>
           <span className="text-emerald-200 hidden md:inline">
             Switch roles from the top-right Role Switcher → Each persona has its own cockpit
           </span>

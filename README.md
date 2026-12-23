@@ -1,5 +1,25 @@
 # IndiaX — Unified Farm Chemical Intelligence & Traceability Platform
 
+## Live farmer ledger
+
+Sign up with a farmer account to save farms, fields, crop cycles, herds, applications, single-dose treatment records and harvests in PostgreSQL. Select a farm to search its history. Each harvest creates a public QR link showing crop, date, quantity and recorded status. New batches start pending. No certification or automated safety decision is issued.
+
+The five persona shortcuts open sample screens. Their changes are temporary. Real accounts use the ledger. The earlier project description below describes the prototype and its intended scope.
+
+### Local setup
+
+1. In `indiax-backend`, run `npm ci`. Set `DATABASE_URL` for a fresh PostgreSQL database and a private `JWT_SECRET` of at least 32 characters in `.env`. Use a new random value. Never commit credentials.
+2. Run `npm run prisma:push`, `npm run build` and `npm start`. No seed or Python service is required for the ledger.
+3. In `frontend`, run `npm ci` and `npm run dev`. Vite proxies `/api` to port 5000. For deployment, set `VITE_API_URL` to the matching backend URL ending in `/api/v1` before building. Set `FRONTEND_URL` on the backend.
+4. With the server pointing to a disposable local database, run `node tests/ledger.mjs` from `indiax-backend`. It creates two test accounts and sample records.
+
+### Compatibility
+
+Only auth and ledger endpoints are enabled by default under `/api/v1`. Older routes lack consistent owner filtering. Use `ENABLE_LEGACY_DEMO_API=true` only with an isolated demo database. Existing integrations need review before deployment. The ledger loads all owned records on refresh. Pagination, correction workflows, specialist approvals, AI and offline sync remain outside this release.
+
+## Original prototype overview
+
+
 > **SIH 2026 — Problem Statement: Development of a Unified Farm Chemical Intelligence and Traceability Platform for Integrated Monitoring of Crop Agrochemical Usage and Livestock Antimicrobial Usage**
 
 [![Vercel](https://img.shields.io/badge/Frontend-Vercel-black?logo=vercel)](https://indiax-unified-farm.vercel.app)

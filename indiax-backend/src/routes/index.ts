@@ -1,3 +1,4 @@
+import { ledgerRouter } from './ledger';
 import { Router } from 'express';
 import { authRouter } from '../modules/auth/auth.router';
 import { usersRouter } from '../modules/users/users.router';
@@ -23,6 +24,12 @@ export const apiRouter = Router();
 
 // ── Public routes (no auth required) ────────────────────────────────────────
 apiRouter.use('/auth', authRouter);
+apiRouter.use('/ledger', ledgerRouter);
+// Older reporting routes do not consistently filter by owner. Keep them off live databases.
+apiRouter.use((_req, res, next) => {
+  if (process.env.ENABLE_LEGACY_DEMO_API === 'true') return next();
+  res.status(404).json({ success: false, error: { message: 'Demo API disabled' } });
+});
 apiRouter.use('/public', publicRouter);
 
 // ── Protected routes ─────────────────────────────────────────────────────────
